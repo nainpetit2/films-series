@@ -1075,7 +1075,8 @@ function gateLogin(mode){
 }
 function gateNewPassword(){
   showGate(`<h2>Nouveau mot de passe</h2><p>6 caractères minimum.</p><label for="gNew">Mot de passe</label><input id="gNew" type="password" autocomplete="new-password"><div class="err" id="gErr"></div><button class="btn bleu" id="gGo">Enregistrer</button>`);
-  $("gGo").onclick = async () => { const {error} = await sb.auth.updateUser({password: $("gNew").value}); if (error){ $("gErr").textContent = sbErr(error.message); return; } demarrer(); };
+  $("gGo").onclick = async () => { const {error} = await sb.auth.updateUser({password: $("gNew").value}); if (error){ $("gErr").textContent = sbErr(error.message); return; }
+    enRecup = false; try { history.replaceState(null, "", location.pathname); } catch(e){} toast("Mot de passe enregistré"); demarrer(); };
 }
 function gateMessage(titre, texte){ showGate(`<h2>${titre}</h2><p>${texte}</p><button class="btn sec" id="gOut">Se déconnecter</button>`); $("gOut").onclick = deconnecter; }
 async function deconnecter(){ try { await sb.auth.signOut(); } catch(e){} LS.set("pk_cache", null); location.reload(); }
@@ -1105,15 +1106,17 @@ async function demarrer(){
   majCotes(false);
 }
 
+const RECUP = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+let enRecup = RECUP;
 (async () => {
   try { const c = JSON.parse(LS.get("pk_cache") || "null"); if (Array.isArray(c)) appliquer(c); } catch(e){}
   render();
   try { speechSynthesis.getVoices(); } catch(e){}
   if (!window.supabase){ gateMessage("Connexion impossible", "La bibliothèque Supabase ne s'est pas chargée. Vérifie la connexion et recharge."); return; }
   sb = window.supabase.createClient(SB_URL, SB_KEY, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
-  sb.auth.onAuthStateChange((ev, session) => { if (ev === "PASSWORD_RECOVERY"){ user = session && session.user; gateNewPassword(); } });
+  sb.auth.onAuthStateChange((ev, session) => { if (ev === "PASSWORD_RECOVERY"){ enRecup = true; user = session && session.user; gateNewPassword(); } });
   const {data: {session}} = await sb.auth.getSession();
-  if (location.hash.includes("type=recovery")) return;
+  if (enRecup){ if (session) user = session.user; gateNewPassword(); return; }
   if (!session){ gateLogin("login"); return; }
   user = session.user; demarrer();
 })();
