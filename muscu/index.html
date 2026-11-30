@@ -339,37 +339,50 @@ function scheduleSave(){persist();clearTimeout(saveT);saveT=setTimeout(function(
 /* ================= Synchronisation (version Claude) ================= */
 var db=null, syncState="local", flushing=false;
 var IS_PWA=!window.claude&&!/claude/i.test(location.hostname);
+/* ---- Back-ends de synchronisation : Claude (db) ou Supabase (version GitHub) ---- */
+var SB_URL="https://soybodeolfqjciejonte.supabase.co", SB_KEY="sb_publishable_AaxWAax8Di6Pwn3VN_AebQ_Fe5rt6xd", LS_SB="muscu_sb_session_v1";
+var sbSess=lsGet(LS_SB,null), sbErrMsg="";
+function sbAuth(body,grant){return fetch(SB_URL+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw {code:"auth",msg:(j&&(j.error_description||j.msg||j.error))||"Erreur"};return j;});});}
+function sbStore(j){sbSess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+(j.expires_in||3600)*1000,user:{id:j.user&&j.user.id,email:j.user&&j.user.email}};lsSet(LS_SB,sbSess);}
+function sbToken(){if(!sbSess)return Promise.reject({code:"noauth"});if(Date.now()<sbSess.expires_at-60000)return Promise.resolve(sbSess.access_token);
+  return sbAuth({refresh_token:sbSess.refresh_token},"refresh_token").then(function(j){j.user=j.user||sbSess.user;sbStore(j);return sbSess.access_token;},function(e){if(e&&e.code==="auth"){sbSess=null;lsSet(LS_SB,null);REM=null;}throw e;});}
+function sbREST(method,q,body,extra){return sbToken().then(function(t){var h={"apikey":SB_KEY,"Authorization":"Bearer "+t,"Content-Type":"application/json"};for(var k in (extra||{}))h[k]=extra[k];
+  return fetch(SB_URL+"/rest/v1/muscu_docs"+q,{method:method,headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)throw {code:r.status>=500?"unavailable":"http"};return r.status===204?null:r.text().then(function(t2){return t2?JSON.parse(t2):null;});});});}
+var SB_REM={kind:"sb",
+  list:function(){return sbREST("GET","?select=path,data,updated_at").then(function(rows){var o={logs:[],meas:[],cfg:[]};(rows||[]).forEach(function(r){var p=r.path.split("/");if(o[p[0]])o[p[0]].push({id:p[1],v:r.data});});return o;});},
+  set:function(path,obj){return sbREST("POST","?on_conflict=user_id,path",{user_id:sbSess.user.id,path:path,data:obj,updated_at:obj.updatedAt||0},{"Prefer":"resolution=merge-duplicates,return=minimal"});},
+  del:function(path){return sbREST("DELETE","?path=eq."+encodeURIComponent(path));}};
+function claudeREM(d){return {kind:"claude",
+  list:function(){return Promise.all([d.collection("logs").get(),d.collection("meas").get(),d.collection("cfg").get()]).then(function(r){var f=function(q){return q.docs.map(function(x){return {id:x.id,v:x.data()};});};return {logs:f(r[0]),meas:f(r[1]),cfg:f(r[2])};});},
+  set:function(path,obj){return d.doc(path).set(obj);},del:function(path){return d.doc(path).delete();}};}
+var REM=null;
 function setSync(){
   var el=document.getElementById("syncTxt"), dt=document.getElementById("syncDot");
   if(!el)return;
   var n=Object.keys(DIRTY).length;
-  if(!db){dt.className="dot off";el.textContent=storageOK?"Enregistré sur l'iPhone":"Stockage indisponible";return;}
+  if(!REM){dt.className="dot off";el.textContent=storageOK?(IS_PWA?"Sur l'iPhone · non sauvegardé":"Enregistré sur l'iPhone"):"Stockage indisponible";return;}
   if(syncState==="pulling"){dt.className="dot wait";el.textContent="Synchronisation…";return;}
   if(n>0){dt.className="dot wait";el.textContent=navigator.onLine?"Envoi en attente ("+n+")":"Hors ligne · "+n+" en attente";return;}
   dt.className="dot ok";el.textContent="Sauvegardé en ligne";
 }
 function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej({code:"timeout"});},ms);p.then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});}
 var syncTries=0;
+function startRemote(r){REM=r;syncState="pulling";setSync();return pull().then(function(){syncState="ok";setSync();flush();},function(){syncState="ok";setSync();});}
 function initSync(){
-  if(!window.claude||typeof window.claude.use!=="function"){if(syncTries++<6&&!IS_PWA)setTimeout(initSync,500);setSync();return;}
-  window.claude.use("db").then(function(d){
-    if(!d){setSync();return;}
-    db=d;syncState="pulling";setSync();
-    return pull().then(function(){syncState="ok";setSync();flush();},function(){syncState="ok";setSync();});
-  }).catch(function(){setSync();});
+  if(IS_PWA){if(sbSess)startRemote(SB_REM);setSync();return;}
+  if(!window.claude||typeof window.claude.use!=="function"){if(syncTries++<6)setTimeout(initSync,500);setSync();return;}
+  window.claude.use("db").then(function(d){if(!d){setSync();return;}db=d;startRemote(claudeREM(d));}).catch(function(){setSync();});
 }
 function pull(){
-  return withTimeout(Promise.all([db.collection("logs").get(),db.collection("meas").get(),db.collection("cfg").get()]),12000).then(function(r){
+  if(!REM)return Promise.resolve();
+  return withTimeout(REM.list(),15000).then(function(r){
     var changed=false;
-    r[2].docs.forEach(function(doc){var v=doc.data();if(!v||doc.id!=="main")return;if((v.updatedAt||0)>(DATA.cfg.updatedAt||0)){DATA.cfg={start:v.start||null,updatedAt:v.updatedAt};delete DIRTY["cfg/main"];changed=true;}});
-    if((DATA.cfg.updatedAt||0)>0&&!r[2].docs.some(function(d){return d.id==="main"&&(d.data().updatedAt||0)>=DATA.cfg.updatedAt;}))DIRTY["cfg/main"]=1;
-    r[0].docs.forEach(function(doc){var v=doc.data();if(!v)return;var loc=DATA.logs[doc.id];
-      if(!loc||(v.updatedAt||0)>(loc.updatedAt||0)){DATA.logs[doc.id]=JSON.parse(JSON.stringify(v));delete DIRTY["logs/"+doc.id];changed=true;}});
-    r[1].docs.forEach(function(doc){var v=doc.data();if(!v)return;var loc=DATA.meas[doc.id];
-      if(!loc||(v.updatedAt||0)>(loc.updatedAt||0)){DATA.meas[doc.id]=JSON.parse(JSON.stringify(v));delete DIRTY["meas/"+doc.id];changed=true;}});
-    var remote={};r[0].docs.forEach(function(d){remote["logs/"+d.id]=d.data().updatedAt||0;});r[1].docs.forEach(function(d){remote["meas/"+d.id]=d.data().updatedAt||0;});
-    Object.keys(DATA.logs).forEach(function(k){if((DATA.logs[k].updatedAt||0)>(remote["logs/"+k]||0)&&DATA.logs[k].updatedAt)DIRTY["logs/"+k]=1;});
-    Object.keys(DATA.meas).forEach(function(k){if((DATA.meas[k].updatedAt||0)>(remote["meas/"+k]||0)&&DATA.meas[k].updatedAt)DIRTY["meas/"+k]=1;});
+    r.cfg.forEach(function(doc){var v=doc.v;if(!v||doc.id!=="main")return;if((v.updatedAt||0)>(DATA.cfg.updatedAt||0)){DATA.cfg={start:v.start||null,updatedAt:v.updatedAt};delete DIRTY["cfg/main"];changed=true;}});
+    if((DATA.cfg.updatedAt||0)>0&&!r.cfg.some(function(d){return d.id==="main"&&((d.v||{}).updatedAt||0)>=DATA.cfg.updatedAt;}))DIRTY["cfg/main"]=1;
+    ["logs","meas"].forEach(function(col){r[col].forEach(function(doc){var v=doc.v;if(!v)return;var loc=DATA[col][doc.id];
+      if(!loc||(v.updatedAt||0)>(loc.updatedAt||0)){DATA[col][doc.id]=JSON.parse(JSON.stringify(v));delete DIRTY[col+"/"+doc.id];changed=true;}});
+      var remote={};r[col].forEach(function(d){remote[d.id]=(d.v||{}).updatedAt||0;});
+      Object.keys(DATA[col]).forEach(function(k){if((DATA[col][k].updatedAt||0)>(remote[k]||0)&&DATA[col][k].updatedAt)DIRTY[col+"/"+k]=1;});});
     if(migrate())changed=true;
     persist();
     if(changed&&!userMoved){state.wi=todayWeekIdx();state.s=firstUndone(state.wi);}
@@ -378,25 +391,27 @@ function pull(){
 }
 function isTyping(){var a=document.activeElement;return a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA");}
 function flush(){
-  if(!db||flushing)return; var keys=Object.keys(DIRTY); if(!keys.length){setSync();return;}
+  if(!REM||flushing)return; var keys=Object.keys(DIRTY); if(!keys.length){setSync();return;}
+  if(!navigator.onLine){setSync();return;}
   flushing=true;setSync();
   var i=0;
   (function next(){
     if(i>=keys.length){flushing=false;persist();setSync();return;}
     var path=keys[i++]; var parts=path.split("/");
-    if(DIRTY[path]==="del"){withTimeout(db.doc(path).delete(),15000).then(function(){delete DIRTY[path];next();},function(){flushing=false;persist();setSync();});return;}
+    if(DIRTY[path]==="del"){withTimeout(REM.del(path),15000).then(function(){delete DIRTY[path];next();},function(){flushing=false;persist();setSync();setTimeout(flush,20000);});return;}
     var src=parts[0]==="logs"?DATA.logs[parts[1]]:parts[0]==="cfg"?DATA.cfg:DATA.meas[parts[1]];
     if(!src){delete DIRTY[path];next();return;}
     var stamp=src.updatedAt;
-    withTimeout(db.doc(path).set(JSON.parse(JSON.stringify(src))),15000).then(function(){
+    withTimeout(REM.set(path,JSON.parse(JSON.stringify(src))),15000).then(function(){
       if(src.updatedAt===stamp)delete DIRTY[path]; next();
     },function(e){flushing=false;persist();setSync();
-      if(e&&(e.code==="unavailable"||e.code==="timeout"))setTimeout(flush,20000);});
+      if(!e||e.code==="unavailable"||e.code==="timeout"||e instanceof TypeError||e.code!=="http")setTimeout(flush,20000);});
   })();
 }
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&REM){pull().then(flush,flush);}});
 window.addEventListener("online",function(){setSync();flush();});
 window.addEventListener("offline",setSync);
-setInterval(function(){if(Object.keys(DIRTY).length)flush();},45000);
+setInterval(function(){if(REM&&Object.keys(DIRTY).length)flush();},45000);
 
 /* ================= Logique de progression ================= */
 function weekIdx(key){for(var i=0;i<WEEKS.length;i++)if(WEEKS[i].key===key)return i;return -1;}
@@ -449,7 +464,7 @@ function saveUI(){lsSet(LS_UI,{date:ymd(new Date()),wi:state.wi,s:state.s,tab:st
 /* ================= Rendu ================= */
 var app=document.getElementById("app");
 function render(){
-  var h='<header class="top"><div class="brand">Muscu</div><div class="sync"><span id="syncTxt"></span><span class="dot" id="syncDot"></span></div></header>';
+  var h='<header class="top"><div class="brand">Muscu</div><button class="sync" data-tab="info"><span id="syncTxt"></span><span class="dot" id="syncDot"></span></button></header>';
   if(state.tab==="seance")h+=vSeance();
   else if(state.tab==="cal")h+=vCal();
   else if(state.tab==="mes")h+=vMes();
@@ -600,9 +615,12 @@ function vInfo(){
   '<div class="kv"><span>Après séance</span><b>shaker dans 300 ml de lait</b></div></div>';
   h+='<h3>Cardio</h3><div class="card"><div class="muted" style="color:var(--text)">Vélo zone 2, 45 min à 2 h : 1 sortie (construction), 2 sorties + 8 000–10 000 pas (sèche). Course ≤ 45 min, jamais la veille de Jambes.</div></div>';
   h+='<h3>Sauvegarde</h3><div class="card">';
-  h+='<div class="muted">'+(isPWA?'Tes données sont enregistrées sur ce téléphone, sans réseau. Copie une sauvegarde de temps en temps (toutes les 2–3 semaines).':'Tes données sont enregistrées sur ce téléphone et envoyées en ligne dès que le réseau revient.')+'</div>';
-  h+='<button class="btn primary" data-act="export">Copier la sauvegarde</button>';
-  if(isPWA)h+='<button class="btn" data-act="download">Enregistrer un fichier de sauvegarde</button>';
+  if(IS_PWA){
+    if(sbSess)h+='<div class="muted">Sauvegarde en ligne active avec <b style="color:var(--text)">'+esc(sbSess.user.email||"ton compte")+'</b>. Tout ce que tu notes hors ligne part automatiquement dès que le réseau revient. Les photos restent sur l\'iPhone.</div><button class="btn" data-act="syncNow">Synchroniser maintenant</button><button class="btn" data-act="sbOut">Se déconnecter</button>';
+    else h+='<div class="muted">Active la sauvegarde en ligne avec <b style="color:var(--text)">le même e-mail et mot de passe que Films &amp; séries</b>. Une seule fois : ensuite tout se synchronise seul.</div><div class="field" style="margin-top:10px"><label style="text-align:left">E-mail</label><input id="sbEmail" type="email" autocomplete="email" autocapitalize="off" style="text-align:left;font-size:16px;padding:0 12px"></div><div class="field" style="margin-top:8px"><label style="text-align:left">Mot de passe</label><input id="sbPw" type="password" autocomplete="current-password" style="text-align:left;font-size:16px;padding:0 12px"></div><div id="sbErr" style="color:#B23B3B;font-size:13px;margin-top:6px">'+esc(sbErrMsg)+'</div><button class="btn primary" data-act="sbIn">Activer la sauvegarde en ligne</button><div class="muted" style="margin-top:8px;font-size:12px">Mot de passe oublié : réinitialise-le depuis Films &amp; séries, c\'est le même compte.</div>';
+  } else h+='<div class="muted">Tes données sont enregistrées sur ce téléphone et envoyées en ligne dès que le réseau revient.</div>';
+  h+='<button class="btn" data-act="export">Copier une sauvegarde manuelle</button>';
+  if(IS_PWA)h+='<button class="btn" data-act="download">Enregistrer un fichier de sauvegarde</button>';
   h+='<button class="btn" data-act="import">Importer une sauvegarde</button></div>';
   h+='<h3>Démarrage</h3><div class="card">';
   if(!startDate())h+='<div class="muted">Programme pas encore démarré.</div><button class="btn primary" data-act="startNow">Je commence cette semaine</button><button class="btn" data-act="startNext">La semaine prochaine</button>';
@@ -892,6 +910,10 @@ document.addEventListener("click",function(ev){
   else if(a==="psave"){savePhoto(b.getAttribute("data-k"));}
   else if(a==="pdel"){pdel(b.getAttribute("data-k")).then(function(){closeModal();render();toast("Photo supprimée");});}
   else if(a==="preplace"){var inp=document.querySelector('input[data-photo="'+b.getAttribute("data-k")+'"]');closeModal();if(inp)inp.click();}
+  else if(a==="sbIn"){var em=(document.getElementById("sbEmail").value||"").trim(),pw=document.getElementById("sbPw").value||"";if(!em||!pw){sbErrMsg="Saisis ton e-mail et ton mot de passe.";render();return;}
+    b.disabled=true;b.textContent="Connexion…";sbAuth({email:em,password:pw},"password").then(function(j){sbStore(j);sbErrMsg="";return startRemote(SB_REM);}).then(function(){render();toast("Sauvegarde en ligne activée");},function(e){sbErrMsg=(e&&e.code==="auth")?"E-mail ou mot de passe incorrect.":"Connexion impossible. Vérifie le réseau.";render();});}
+  else if(a==="sbOut"){sbSess=null;lsSet(LS_SB,null);REM=null;render();toast("Déconnecté : les données restent sur l'iPhone");}
+  else if(a==="syncNow"){if(REM){syncState="pulling";setSync();pull().then(function(){syncState="ok";flush();},function(){syncState="ok";setSync();toast("Pas de réseau pour l'instant");});}}
   else if(a==="info"){openInfo(b.getAttribute("data-s"),b.getAttribute("data-e"));}
   else if(a==="skip"){openSkip();}
   else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);toast(SESS[was].name+" passée");}
