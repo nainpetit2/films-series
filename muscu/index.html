@@ -218,6 +218,19 @@ nav.tabs button{font-size:10.5px}
 .isteps{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.45}
 .ierr{background:var(--card2);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px;line-height:1.4}
 .modal .sheet{max-height:86vh;overflow:auto}
+
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pslot{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.pph{width:100%;aspect-ratio:3/4;border-radius:14px;border:2px dashed #D8CFC2;display:flex;align-items:center;justify-content:center;font-size:28px;color:#B8AFA2;overflow:hidden;background:#FBF8F3}
+.pslot.has .pph{border:0}
+.pph img{width:100%;height:100%;object-fit:cover}
+.pl{font-size:12px;font-weight:700;color:var(--muted)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmp figure{margin:0}.cmp img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;display:block}
+.cmp figcaption{text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:4px}
+.pstrip{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.pstrip button{flex:none;width:54px;height:72px;border-radius:10px;background:#E8E2D8 center/cover;position:relative}
+.pstrip span{position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -250,8 +263,9 @@ var SESS={
   {id:"1",n:"Squat barre (dans le support)",s:4,lo:6,hi:8,kg:45,t:"bar",rest:120},
   {id:"2",n:"RDL barre (jambes tendues)",s:3,lo:8,hi:10,kg:50,t:"bar",rest:120},
   {id:"3",n:"Fentes bulgares haltères",pair:1,s:3,lo:8,hi:12,kg:10,t:"db",rest:75,note:"reps par côté"},
-  {id:"4a",n:"Mollets debout 1 jambe",s:3,lo:10,hi:15,kg:12,t:"db",rest:0,note:"enchaîner avec 4b"},
-  {id:"4b",n:"Relevés de jambes allongé",s:3,lo:10,hi:15,kg:null,t:"bw",rest:60}]},
+  {id:"4a",n:"Leg extension (module rouleaux)",s:3,lo:12,hi:15,kg:15,t:"mach",rest:0,note:"enchaîner avec 4b"},
+  {id:"4b",n:"Leg curl (module rouleaux)",s:3,lo:10,hi:15,kg:10,t:"mach",rest:60},
+  {id:"5",n:"Relevés de jambes allongé",s:2,lo:10,hi:15,kg:null,t:"bw",rest:45}]},
  HB:{name:"Haut B",short:"Jeu",focus:"Épaules · dos · bras",ex:[
   {id:"A1",n:"Développé militaire barre debout",s:4,lo:6,hi:8,kg:30,t:"bar",rest:75},
   {id:"A2",n:"Rowing haltères buste appuyé",pair:1,s:4,lo:10,hi:12,kg:14,t:"db",rest:75,note:"tractions si barre installée"},
@@ -329,7 +343,7 @@ function setSync(){
   var el=document.getElementById("syncTxt"), dt=document.getElementById("syncDot");
   if(!el)return;
   var n=Object.keys(DIRTY).length;
-  if(!db){dt.className="dot off";el.textContent=storageOK?"Sur ce téléphone":"Stockage indisponible";return;}
+  if(!db){dt.className="dot off";el.textContent=storageOK?"Enregistré sur l'iPhone":"Stockage indisponible";return;}
   if(syncState==="pulling"){dt.className="dot wait";el.textContent="Synchronisation…";return;}
   if(n>0){dt.className="dot wait";el.textContent=navigator.onLine?"Envoi en attente ("+n+")":"Hors ligne · "+n+" en attente";return;}
   dt.className="dot ok";el.textContent="Sauvegardé en ligne";
@@ -387,8 +401,8 @@ setInterval(function(){if(Object.keys(DIRTY).length)flush();},45000);
 /* ================= Logique de progression ================= */
 function weekIdx(key){for(var i=0;i<WEEKS.length;i++)if(WEEKS[i].key===key)return i;return -1;}
 function nSets(e,p){if(p==="R")return 2;if(p==="D")return Math.ceil(e.s/2);return e.s;}
-function step(e){return e.t==="bar"?2.5:2;}
-function roundLoad(e,v){var st=e.t==="bar"?2.5:1;return Math.round(v/st)*st;}
+function step(e){return e.t==="db"?2:2.5;}
+function roundLoad(e,v){var st=e.t==="db"?1:2.5;return Math.round(v/st)*st;}
 function exData(log,e){return log&&log.ex&&log.ex[e.id]?log.ex[e.id]:null;}
 function filled(x){return x&&x.reps&&x.reps.some(function(r){return num(r)!=null;});}
 function prevEntries(wi,s,e){var out=[];for(var i=wi-1;i>=0;i--){var w=WEEKS[i];var x=exData(getLog(w.key,s),e);if(filled(x))out.push({w:w,x:x});}return out;}
@@ -413,7 +427,7 @@ function suggestion(wi,s,e){
   var allTop=reps.length>=e.s&&reps.slice(0,e.s).every(function(r){return r>=e.hi;});
   var below=function(p){var rr=p.x.reps.map(num).filter(function(r){return r!=null;});return rr.length&&rr.filter(function(r){return r<e.lo;}).length>=Math.ceil(rr.length/2);};
   if(allTop){res.kg=kg+step(e);res.cls=w.base==="S"?"keep":"up";res.short="↑ "+fmtKg(res.kg)+" kg";
-    res.why="Toutes les séries au max"+(e.t==="bar"?" : +2,5 kg.":" : haltère suivant.")+(w.base==="S"?" En sèche, c'est un bonus.":"");return res;}
+    res.why="Toutes les séries au max"+(e.t==="db"?" : haltère suivant.":" : +2,5 kg.")+(w.base==="S"?" En sèche, c'est un bonus.":"");return res;}
   if(normal[1]&&below(normal[0])&&below(normal[1])){res.kg=Math.max(0,kg-step(e));res.cls="down";res.short="↓ "+fmtKg(res.kg)+" kg";res.why="2 séances sous "+e.lo+" reps : on baisse un peu, puis on remonte.";return res;}
   res.kg=kg;res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(kg)+" kg";res.why=(w.base==="S"?"Sèche : garde ta charge. ":"")+"Vise "+e.hi+" reps sur chaque série.";return res;
 }
@@ -444,7 +458,7 @@ function render(){
   app.innerHTML=h;
   Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"),function(b){b.classList.toggle("on",b.getAttribute("data-tab")===state.tab);});
   setSync();bilanBadge();
-  if(state.tab==="mes")drawChart();
+  if(state.tab==="mes"){drawChart();fillPhotos();}
 }
 var NOTE={
  R:"<b>Semaine de reprise.</b> 2 séries, 80 % des charges, loin de l'échec.",
@@ -501,7 +515,7 @@ function vSeance(){
     h+='<div class="target"><span class="tpill t-'+sg.cls+'">'+esc(sg.short)+'</span><span class="why">'+lastTxt+esc(sg.why)+'</span></div>';
     if(idx===0&&e.t!=="bw"&&sg.kg!=null){var w1=roundLoad(e,sg.kg*0.5),w2=roundLoad(e,sg.kg*0.75);h+='<div class="warm"><b style="color:var(--text);font-weight:650">Échauffement</b> (à ne pas noter) : 8 reps à '+fmtKg(w1)+' kg'+(e.t==="bar"?' (ou barre seule)':'')+', puis 4 reps à '+fmtKg(w2)+' kg. Ensuite tes séries.</div>';}
     h+='<div class="row">';
-    if(e.t!=="bw")h+='<div class="field f-kg"><label>'+(e.t==="bar"?'kg total':e.pair?'kg/haltère':'kg')+'</label><input inputmode="decimal" data-k="kg" data-e="'+e.id+'" value="'+esc(x.kg||"")+'" placeholder="'+(sg.kg!=null?fmtKg(sg.kg):"")+'" aria-label="Charge en kg, '+esc(e.n)+'"></div><div class="sep"></div>';
+    if(e.t!=="bw")h+='<div class="field f-kg"><label>'+(e.t==="bar"?'kg total':e.t==="mach"?'kg chargés':e.pair?'kg/haltère':'kg')+'</label><input inputmode="decimal" data-k="kg" data-e="'+e.id+'" value="'+esc(x.kg||"")+'" placeholder="'+(sg.kg!=null?fmtKg(sg.kg):"")+'" aria-label="Charge en kg, '+esc(e.n)+'"></div><div class="sep"></div>';
     for(var i=0;i<n;i++)h+='<div class="field f-rep"><label>Série '+(i+1)+'</label><input inputmode="numeric" pattern="[0-9]*" data-k="r" data-i="'+i+'" data-e="'+e.id+'" value="'+esc(reps[i]||"")+'" placeholder="'+e.hi+'" aria-label="Série '+(i+1)+' reps, '+esc(e.n)+'"></div>';
     h+='</div></div>';
   });
@@ -542,6 +556,7 @@ function vMes(){
   for(var i=0;i<4;i++)h+='<div class="field"><label>Pesée '+(i+1)+'</label><input inputmode="decimal" data-k="w" data-i="'+i+'" value="'+esc((m.w||[])[i]||"")+'" placeholder="kg" aria-label="Pesée '+(i+1)+' en kg"></div>';
   h+='</div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><div class="muted">Moyenne de la semaine</div><div class="big" id="avgOut">'+(avg!=null?fmtKg(avg)+' kg':'—')+'</div></div></div>';
   h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:800">Tour de taille</div><div class="muted">'+(tailleWeek?'À mesurer cette semaine, au nombril, le matin.':'Toutes les 2 semaines (pas cette semaine).')+'</div></div><div class="field" style="width:96px"><label>cm</label><input inputmode="decimal" data-k="taille" value="'+esc(m.taille||"")+'" placeholder="cm" aria-label="Tour de taille en cm"></div></div></div>';
+  h+=photoSection(w);
   h+='<h3>Évolution du poids</h3><div class="card"><svg class="chart" id="chart" role="img" aria-label="Courbe du poids moyen par semaine"></svg><div class="muted">Repères : ~68 kg en semaine 14, 65–66 kg en semaine 25.</div></div>';
   var rowsT=WEEKS.filter(function(x){var mm=DATA.meas[x.key];return mm&&(avgW(mm)!=null||num(mm.taille)!=null);});
   if(rowsT.length){h+='<h3>Historique</h3><div class="card"><table class="tbl"><thead><tr><th>Semaine</th><th>Poids moy.</th><th>Taille</th></tr></thead><tbody>'+rowsT.slice().reverse().map(function(x){var mm=DATA.meas[x.key];var a=avgW(mm);return '<tr><td>Semaine '+x.n+'</td><td>'+(a!=null?fmtKg(a)+' kg':'—')+'</td><td>'+(num(mm.taille)!=null?esc(mm.taille)+' cm':'—')+'</td></tr>';}).join("")+'</tbody></table></div>';}
@@ -619,8 +634,9 @@ var INFO={
 "J:1":{m:["Quadriceps","Fessiers","Adducteurs","Gainage"],s:["Barre sur le haut du dos (trapèzes), pieds largeur d'épaules, pointes légèrement ouvertes.","Descends en poussant les fesses en arrière, genoux dans l'axe des pieds, jusqu'aux cuisses parallèles au sol.","Remonte en poussant dans les talons, dos droit."],e:"Genoux qui rentrent vers l'intérieur. Règle les sécurités du support juste sous ta position basse."},
 "J:2":{m:["Ischios (arrière des cuisses)","Fessiers","Bas du dos"],s:["Debout, barre en main, genoux légèrement fléchis.","Pousse les fesses en arrière, la barre glisse le long des cuisses, dos plat.","Descends jusqu'à sentir l'étirement des ischios (sous les genoux), puis remonte en serrant les fessiers."],e:"Arrondir le dos pour descendre plus bas."},
 "J:3":{m:["Quadriceps","Fessiers"],s:["Dos au banc, pose le dessus du pied arrière dessus. Pied avant à un grand pas devant.","Descends droit jusqu'à ce que le genou arrière frôle le sol.","Remonte en poussant sur le talon avant. Toutes les reps d'une jambe, puis l'autre."],e:"Pied avant trop près : le genou part loin devant."},
-"J:4a":{m:["Mollets"],s:["L'avant du pied sur une marche ou un disque, un haltère dans la main du même côté, l'autre main en appui.","Laisse descendre le talon au maximum.","Monte sur la pointe et tiens 1 s en haut."],e:"Faire des petits rebonds rapides."},
-"J:4b":{m:["Abdominaux (bas du ventre)"],s:["Allongé sur le dos, mains sous les fesses, jambes presque tendues.","Monte les jambes jusqu'à la verticale.","Redescends lentement sans toucher le sol, bas du dos collé au sol."],e:"Creuser le bas du dos."},
+"J:4a":{m:["Quadriceps (avant des cuisses)"],s:["Assis au bout du banc, le dessus des chevilles calé sous les rouleaux du bas, genoux au bord du siège.","Tends les jambes jusqu'à l'horizontale et serre les cuisses 1 s en haut.","Redescends lentement, en 2–3 s. Charge les disques sur la tige du module."],e:"Donner un coup de reins pour lancer la charge."},
+"J:4b":{m:["Ischios (arrière des cuisses)"],s:["Allongé sur le ventre sur le banc, genoux juste au bord, l'arrière des chevilles sous les rouleaux.","Ramène les talons vers les fesses, hanches collées au banc.","Redescends lentement jusqu'à presque jambes tendues."],e:"Décoller les hanches du banc."},
+"J:5":{m:["Abdominaux (bas du ventre)"],s:["Allongé sur le dos, mains sous les fesses, jambes presque tendues.","Monte les jambes jusqu'à la verticale.","Redescends lentement sans toucher le sol, bas du dos collé au sol."],e:"Creuser le bas du dos."},
 "HB:A1":{m:["Épaules (avant et côtés)","Triceps","Haut des pectoraux","Gainage"],s:["Barre sur le haut de la poitrine, mains un peu plus larges que les épaules.","Serre fessiers et abdos, puis pousse la barre au-dessus de la tête.","En haut, la tête passe légèrement sous la barre. Redescends contrôlé."],e:"Se cambrer en arrière pour pousser."},
 "HB:A2":{m:["Haut du dos","Arrière des épaules","Grand dorsal"],s:["Banc incliné à 30–45°, allonge-toi ventre contre le dossier.","Tire les deux haltères vers les hanches et serre les omoplates 1 s.","Redescends jusqu'à bras tendus."],e:"Décoller la poitrine du banc."},
 "HB:B1":{m:["Triceps","Pectoraux"],s:["Comme le développé couché, mais mains à largeur d'épaules.","Descends la barre vers le bas des pectoraux, coudes près du corps.","Pousse jusqu'à bras tendus."],e:"Mains trop serrées : ça fait mal aux poignets."},
@@ -645,7 +661,59 @@ function openInfo(s,id){
   h+='<button class="btn primary" data-act="closeModal" style="margin-top:12px">Compris</button>';
   openModal(h);
 }
-function loadHint(e){if(e.t==="bw")return "Au poids du corps.";if(e.t==="bar")return "Poids noté : la charge totale de la barre, barre comprise.";return e.pair?"Poids noté : le poids d'un seul haltère (tu en tiens un dans chaque main).":"Poids noté : le poids de l'haltère utilisé.";}
+function loadHint(e){if(e.t==="bw")return "Au poids du corps.";if(e.t==="bar")return "Poids noté : la charge totale de la barre, barre comprise.";if(e.t==="mach")return "Poids noté : le total des disques chargés sur le module.";return e.pair?"Poids noté : le poids d'un seul haltère (tu en tiens un dans chaque main).":"Poids noté : le poids de l'haltère utilisé.";}
+
+/* ================= Photos d'évolution (stockées sur le téléphone) ================= */
+var POSES=[["face","Face"],["profil","Profil"],["dos","Dos"]];
+var photoDB=null,photoOK=true,photoURLs=[],cmpPose="face";
+function pdb(){if(photoDB)return Promise.resolve(photoDB);return new Promise(function(res,rej){try{var r=indexedDB.open("muscu_photos",1);r.onupgradeneeded=function(){r.result.createObjectStore("p");};r.onsuccess=function(){photoDB=r.result;res(photoDB);};r.onerror=function(){photoOK=false;rej(r.error);};}catch(e){photoOK=false;rej(e);}});}
+function pget(k){return pdb().then(function(d){return new Promise(function(res){var q=d.transaction("p").objectStore("p").get(k);q.onsuccess=function(){res(q.result||null);};q.onerror=function(){res(null);};});});}
+function pput(k,v){return pdb().then(function(d){return new Promise(function(res,rej){var t=d.transaction("p","readwrite");t.objectStore("p").put(v,k);t.oncomplete=res;t.onerror=function(){rej(t.error);};});});}
+function pdel(k){return pdb().then(function(d){return new Promise(function(res){var t=d.transaction("p","readwrite");t.objectStore("p").delete(k);t.oncomplete=res;t.onerror=res;});});}
+function pkeys(){return pdb().then(function(d){return new Promise(function(res){var q=d.transaction("p").objectStore("p").getAllKeys();q.onsuccess=function(){res(q.result||[]);};q.onerror=function(){res([]);};});});}
+function shrinkPhoto(file){
+  function draw(src,w,h){var k=Math.min(1,1080/Math.max(w,h));var c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(src,0,0,c.width,c.height);return new Promise(function(r){c.toBlob(r,"image/jpeg",0.82);});}
+  if(window.createImageBitmap)return createImageBitmap(file,{imageOrientation:"from-image"}).then(function(b){return draw(b,b.width,b.height);},function(){return viaImg();});
+  return viaImg();
+  function viaImg(){return new Promise(function(res,rej){var i=new Image();i.onload=function(){draw(i,i.naturalWidth,i.naturalHeight).then(res);};i.onerror=rej;i.src=URL.createObjectURL(file);});}
+}
+function photoWeek(i){return i%2===0;}
+function photoSection(w){
+  var h='<h3>Photos</h3><div class="card"><div class="muted">'+(photoWeek(w.i)?'<b style="color:var(--text)">Semaine photo.</b> ':'')+'Toutes les 2 semaines, le matin, même lumière, même endroit, relâché. Elles restent uniquement sur ton téléphone.</div><div class="pgrid">';
+  POSES.forEach(function(p){h+='<label class="pslot" data-pk="'+w.key+'_'+p[0]+'"><input type="file" accept="image/*" data-photo="'+w.key+'_'+p[0]+'" hidden><span class="pph">+</span><span class="pl">'+p[1]+'</span></label>';});
+  h+='</div></div>';
+  h+='<h3>Comparer</h3><div class="card"><div class="seg" style="margin:0 0 10px">'+POSES.map(function(p){return '<button class="'+(cmpPose===p[0]?'on':'')+'" data-act="cmp" data-p="'+p[0]+'">'+p[1]+'</button>';}).join("")+'</div><div id="cmpBox" class="muted">Chargement…</div></div>';
+  return h;
+}
+function clearURLs(){photoURLs.forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});photoURLs=[];}
+function u(blob){var x=URL.createObjectURL(blob);photoURLs.push(x);return x;}
+function fillPhotos(){
+  clearURLs();
+  var slots=document.querySelectorAll(".pslot");
+  if(!photoOK){slots.forEach(function(s){s.querySelector(".pph").textContent="–";});var cb=document.getElementById("cmpBox");if(cb)cb.textContent="Photos indisponibles dans cette version.";return;}
+  slots.forEach(function(s){var k=s.getAttribute("data-pk");pget(k).then(function(v){if(v&&v.blob){s.classList.add("has");s.querySelector(".pph").innerHTML='<img src="'+u(v.blob)+'" alt="">';s.setAttribute("data-has","1");}});});
+  pkeys().then(function(keys){
+    var mine=keys.filter(function(k){return k.split("_")[1]===cmpPose;}).sort();
+    var box=document.getElementById("cmpBox");if(!box)return;
+    if(!mine.length){box.textContent="Pas encore de photo de "+cmpPose+".";return;}
+    var first=mine[0],last=mine[mine.length-1];
+    var lab=function(k){return "Semaine "+parseInt(k.slice(1,3),10);};
+    Promise.all([pget(first),pget(last)]).then(function(r){
+      var h='<div class="cmp"><figure><img src="'+u(r[0].blob)+'" alt=""><figcaption>'+lab(first)+'</figcaption></figure>';
+      if(last!==first)h+='<figure><img src="'+u(r[1].blob)+'" alt=""><figcaption>'+lab(last)+'</figcaption></figure>';
+      h+='</div>';
+      if(mine.length>2){h+='<div class="pstrip">'+mine.map(function(k){return '<button data-act="pview" data-k="'+k+'"><span>'+lab(k).replace("Semaine ","S")+'</span></button>';}).join("")+'</div>';}
+      box.innerHTML=h;
+      mine.forEach(function(k){pget(k).then(function(v){var b=box.querySelector('[data-k="'+k+'"]');if(b&&v)b.style.backgroundImage="url("+u(v.blob)+")";});});
+    });
+  });
+}
+function viewPhoto(k){pget(k).then(function(v){if(!v)return;var url=u(v.blob);var pose=POSES.filter(function(p){return p[0]===k.split("_")[1];})[0][1];
+  openModal('<div style="font-family:var(--display);font-weight:700;font-size:20px">'+pose+' · semaine '+parseInt(k.slice(1,3),10)+'</div><img src="'+url+'" alt="" style="width:100%;border-radius:14px;margin-top:10px;display:block"><button class="btn primary" data-act="psave" data-k="'+k+'">Enregistrer dans Photos</button><button class="btn" data-act="preplace" data-k="'+k+'">Remplacer</button><button class="btn" data-act="pdel" data-k="'+k+'">Supprimer</button><button class="btn" data-act="closeModal">Fermer</button>');});}
+function savePhoto(k){pget(k).then(function(v){if(!v)return;var f=new File([v.blob],"muscu-"+k+".jpg",{type:"image/jpeg"});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(){});else toast("Fais un appui long sur la photo pour l'enregistrer");});}
+document.addEventListener("change",function(ev){var t=ev.target;var k=t&&t.getAttribute&&t.getAttribute("data-photo");if(!k||!t.files||!t.files[0])return;
+  toast("Enregistrement…");shrinkPhoto(t.files[0]).then(function(b){return pput(k,{blob:b,at:Date.now()});}).then(function(){toast("Photo enregistrée");closeModal();render();},function(){toast("Impossible d'enregistrer la photo");});t.value="";});
 
 /* ================= Bilans tous les 15 jours ================= */
 var LS_SEEN="muscu_jt_bilan_seen_v1";
@@ -763,7 +831,7 @@ function vBilan(){
   var last=lastCompletePer(), cur=curPer();
   if(bilanK==null)bilanK=last>=0?last:cur;
   var k=Math.max(0,Math.min(NPER-1,bilanK)), complete=perComplete(k), R=analyse(k);
-  if(!complete){R.bad=R.bad.filter(function(t){return !/^Seulement/.test(t);});R.odd=R.odd.filter(function(t){return !/^Aucune (pesée|séance)/.test(t);});}
+  if(!complete){R.bad=R.bad.filter(function(t){return !/^Seulement|^Séance Jambes non faite|^Aucune progression/.test(t);});R.odd=R.odd.filter(function(t){return !/^Aucune (pesée|séance)/.test(t);});}
   if(complete){var seen=lsGet(LS_SEEN,-1);if(k>seen)lsSet(LS_SEEN,k);}
   var h=pageHead("Bilan","Tous les 15 jours : ce qui marche, ce qu'on ajuste");
   h+='<div class="weeknav" style="margin-top:12px"><button data-act="bprev" aria-label="Bilan précédent">‹</button><div class="wk"><div class="d" style="font-family:var(--display)">'+perLabel(k)+'</div><span class="p pill-'+perWeeks(k)[0].p+'">'+(complete?'Bilan '+(k+1)+'/16':(startDate()?'En cours':'Pas encore démarré'))+'</span></div><button data-act="bnext" aria-label="Bilan suivant">›</button></div>';
@@ -805,6 +873,7 @@ app.addEventListener("focusin",function(ev){
 });
 app.addEventListener("focusout",function(){if(state.tab==="mes")setTimeout(drawChart,50);});
 document.addEventListener("click",function(ev){
+  var sl=ev.target.closest(".pslot");if(sl&&sl.getAttribute("data-has")&&!ev.target.matches("input")){ev.preventDefault();viewPhoto(sl.getAttribute("data-pk"));return;}
   var b=ev.target.closest("[data-act],[data-tab]");if(!b)return;
   var tab=b.getAttribute("data-tab");
   if(tab){state.tab=tab;saveUI();render();window.scrollTo(0,0);return;}
@@ -818,6 +887,11 @@ document.addEventListener("click",function(ev){
   else if(a==="startNext"){closeModal();var nd=mondayOf(new Date());nd.setDate(nd.getDate()+7);setStart(nd);render();toast("Départ la semaine prochaine");}
   else if(a==="shift"){var sd=startDate();if(sd){sd.setDate(sd.getDate()+7);setStart(sd);state.wi=todayWeekIdx();render();toast("Programme décalé d'une semaine");}}
   else if(a==="restart"){openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">Changer le départ</div><div class="muted" style="margin-top:6px">Tes séances déjà notées restent rattachées à leur numéro de semaine.</div><button class="btn primary" data-act="startNow" style="margin-top:14px">Semaine 1 = cette semaine</button><button class="btn" data-act="startNext">Semaine 1 = la semaine prochaine</button><button class="btn" data-act="closeModal">Annuler</button>');}
+  else if(a==="cmp"){cmpPose=b.getAttribute("data-p");render();}
+  else if(a==="pview"){viewPhoto(b.getAttribute("data-k"));}
+  else if(a==="psave"){savePhoto(b.getAttribute("data-k"));}
+  else if(a==="pdel"){pdel(b.getAttribute("data-k")).then(function(){closeModal();render();toast("Photo supprimée");});}
+  else if(a==="preplace"){var inp=document.querySelector('input[data-photo="'+b.getAttribute("data-k")+'"]');closeModal();if(inp)inp.click();}
   else if(a==="info"){openInfo(b.getAttribute("data-s"),b.getAttribute("data-e"));}
   else if(a==="skip"){openSkip();}
   else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);toast(SESS[was].name+" passée");}
