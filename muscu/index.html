@@ -236,6 +236,9 @@ nav.tabs button{font-size:10.5px}
 .rc .tpill{flex:none;width:30px;text-align:center;padding:4px 0}
 .rc b{font-size:14.5px}
 .field input::placeholder{font-size:14px}
+
+.hardbtn{margin-top:6px;font-size:12.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:5px 11px}
+.hardbtn.on{background:var(--card2);color:var(--muted)}
 </style>
 </head>
 <body>
@@ -446,6 +449,16 @@ function evalEntry(e,x,p){
   R.next="garde "+fmtKg(kg)+" kg, vise "+e.hi+" reps sur chaque série";
   return R;
 }
+function isAllTop(e,x){var r=(x&&x.reps||[]).map(num).filter(function(v){return v!=null;});return r.length>=e.s&&r.slice(0,e.s).every(function(v){return v>=e.hi;});}
+function bigJump(e,kg){return kg>0&&step(e)/kg>0.085;}
+/* Applique les sécurités avant de monter : ressenti "à la limite" et confirmation pour les gros sauts */
+function plan(e,x,p,olderX){
+  var ev=evalEntry(e,x,p);if(!ev||ev.cls!=="up"||e.t==="bw")return ev;
+  var kg=num(x.kg);if(kg==null)kg=e.kg;
+  if(x.hard){ev.cls="same";ev.kg=kg;ev.verdict="Au maximum, mais à la limite.";ev.next="garde "+fmtKg(kg)+" kg une séance de plus";ev.why="On consolide avant de monter.";return ev;}
+  if(bigJump(e,kg)&&!(olderX&&isAllTop(e,olderX)&&num(olderX.kg)===kg)){ev.cls="same";ev.kg=kg;ev.verdict="Au maximum pour la 1re fois.";ev.next="garde "+fmtKg(kg)+" kg : si tu refais le maximum, on monte";ev.why="Le saut serait gros pour cet exercice (+"+Math.round(100*step(e)/kg)+" %), on confirme d'abord.";return ev;}
+  return ev;
+}
 function suggestion(wi,s,e){
   var w=WEEKS[wi], prev=prevEntries(wi,s,e);
   var last=prev[0]||null;
@@ -455,19 +468,22 @@ function suggestion(wi,s,e){
   if(e.t==="bw"){res.short="Poids du corps";if(ref){var ev0=evalEntry(e,ref.x,ref.w.p);res.cls=ev0.cls;res.why=ev0.next+".";}else res.why="Vise "+e.lo+" à "+e.hi+" reps.";return res;}
   if(w.p==="R"){res.kg=roundLoad(e,e.kg*0.8);res.cls="start";res.short=fmtKg(res.kg)+" kg";res.why="Reprise : 80 % de la charge de départ.";return res;}
   if(!ref){res.kg=e.kg;res.cls="start";res.short=fmtKg(e.kg)+" kg";res.why="Charge de départ.";return res;}
-  var ev=evalEntry(e,ref.x,ref.w.p);
+  var ev=plan(e,ref.x,ref.w.p,normal[1]?normal[1].x:null);
   if(w.p==="D"){var k0=num(ref.x.kg);res.kg=k0==null?e.kg:k0;res.cls="same";res.short="= "+fmtKg(res.kg)+" kg";res.why="Semaine allégée : même charge, moitié des séries.";return res;}
   res.kg=ev.kg;
   if(ev.cls==="up"){res.cls=w.base==="S"?"keep":"up";res.short="↑ "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+(e.t==="db"?" Haltère suivant.":" +2,5 kg.")+(w.base==="S"?" En sèche, c'est un bonus.":"");}
   else if(ev.cls==="down"){res.cls="down";res.short="↓ "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" On allège pour rester dans la fourchette.";}
-  else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" Vise "+e.hi+" reps sur chaque série.";}
+  else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" "+(ev.why||("Vise "+e.hi+" reps sur chaque série."));}
   return res;
 }
 function sessionRecap(wi,s){
   var w=WEEKS[wi],log=getLog(w.key,s),rows="",n=0;
-  SESS[s].ex.forEach(function(e){var x=exData(log,e);if(!filled(x))return;var ev=evalEntry(e,x,w.p);if(!ev)return;n++;
+  SESS[s].ex.forEach(function(e){var x=exData(log,e);if(!filled(x))return;
+    var older=prevEntries(wi,s,e).filter(function(p0){return p0.w.p!=="R"&&p0.w.p!=="D";})[0];
+    var ev=plan(e,x,w.p,older?older.x:null);if(!ev)return;n++;
+    var top=e.t!=="bw"&&w.p!=="R"&&w.p!=="D"&&isAllTop(e,x);
     var ic={up:"↑",down:"↓",same:"="}[ev.cls]||"=";
-    rows+='<div class="rc"><span class="tpill t-'+ev.cls+'">'+ic+'</span><div><b>'+esc(e.n)+'</b><div class="muted">'+esc(ev.verdict)+(ev.next?'<br><span style="color:var(--text);font-weight:650">Prochaine fois : '+esc(ev.next)+'</span>':'')+'</div></div></div>';});
+    rows+='<div class="rc"><span class="tpill t-'+ev.cls+'">'+ic+'</span><div><b>'+esc(e.n)+'</b><div class="muted">'+esc(ev.verdict)+(ev.next?'<br><span style="color:var(--text);font-weight:650">Prochaine fois : '+esc(ev.next)+'</span>':'')+(top?'<br><button class="hardbtn'+(x.hard?' on':'')+'" data-act="hard" data-e="'+e.id+'" data-w="'+wi+'" data-s="'+s+'">'+(x.hard?'✓ Noté : c\'était à la limite':'C\'était à la limite ?')+'</button>':'')+'</div></div></div>';});
   if(!n)return;
   openModal('<div style="font-family:var(--display);font-weight:700;font-size:22px">Séance enregistrée</div><div class="muted" style="margin:4px 0 10px">Ce que l\'app ajuste pour la prochaine '+esc(SESS[s].name)+' :</div>'+rows+'<button class="btn primary" data-act="closeModal" style="margin-top:12px">OK</button>');
 }
@@ -939,6 +955,7 @@ document.addEventListener("click",function(ev){
     b.disabled=true;b.textContent="Connexion…";sbAuth({email:em,password:pw},"password").then(function(j){sbStore(j);sbErrMsg="";return startRemote(SB_REM);}).then(function(){render();toast("Sauvegarde en ligne activée");},function(e){sbErrMsg=(e&&e.code==="auth")?"E-mail ou mot de passe incorrect.":"Connexion impossible. Vérifie le réseau.";render();});}
   else if(a==="sbOut"){sbSess=null;lsSet(LS_SB,null);REM=null;render();toast("Déconnecté : les données restent sur l'iPhone");}
   else if(a==="syncNow"){if(REM){syncState="pulling";setSync();pull().then(function(){syncState="ok";flush();},function(){syncState="ok";setSync();toast("Pas de réseau pour l'instant");});}}
+  else if(a==="hard"){var hw=+b.getAttribute("data-w"),hs=b.getAttribute("data-s"),he=b.getAttribute("data-e");var hl=ensureLog(WEEKS[hw].key,hs);var hx=hl.ex[he];if(hx){hx.hard=!hx.hard;touchLog(logKey(WEEKS[hw].key,hs));}sessionRecap(hw,hs);render();}
   else if(a==="info"){openInfo(b.getAttribute("data-s"),b.getAttribute("data-e"));}
   else if(a==="skip"){openSkip();}
   else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);toast(SESS[was].name+" passée");}
