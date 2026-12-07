@@ -239,6 +239,12 @@ nav.tabs button{font-size:10.5px}
 
 .hardbtn{margin-top:6px;font-size:12.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:5px 11px}
 .hardbtn.on{background:var(--card2);color:var(--muted)}
+
+.coach{background:linear-gradient(160deg,#2F4F80,#1D2B45);color:#F3EEE6;border-radius:20px;padding:14px 16px;margin:10px 0 12px;box-shadow:var(--shadow)}
+.coach .ct{font-family:var(--display);font-weight:700;font-size:18px;margin-bottom:6px;color:#F3A66E}
+.coach p{margin:0 0 7px;font-size:14px;line-height:1.45}
+.coach p:last-child{margin-bottom:0;opacity:.85}
+.coach b{color:#fff}
 </style>
 </head>
 <body>
@@ -476,6 +482,37 @@ function suggestion(wi,s,e){
   else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" "+(ev.why||("Vise "+e.hi+" reps sur chaque série."));}
   return res;
 }
+/* ===== Le mot du coach (généré après chaque séance) ===== */
+var GROUP={HA:"tes pecs et ton dos",J:"tes jambes",HB:"tes épaules et tes bras",HC:"tes épaules, pecs et bras"};
+var OVERLAP={HA:"Haut B jeudi retravaille le dos, Haut C samedi les pecs, en plus léger.",J:"C'est ta seule séance jambes : le vélo du dimanche les fera tourner en douceur.",HB:"Haut C samedi retravaille les épaules et les bras.",HC:"Lundi, Haut A reprend les pecs ; jeudi, Haut B les épaules et les bras."};
+function coachHTML(wi,s){
+  var w=WEEKS[wi],log=getLog(w.key,s);if(!log)return "";
+  var up=[],down=[],conf=[],same=0,drops=0,n=0,lines=[];
+  SESS[s].ex.forEach(function(e){var x=exData(log,e);if(!filled(x))return;n++;
+    var older=prevEntries(wi,s,e).filter(function(p0){return p0.w.p!=="R"&&p0.w.p!=="D";})[0];
+    var ev=plan(e,x,w.p,older?older.x:null);if(!ev)return;
+    if(ev.cls==="up")up.push({e:e,ev:ev});else if(ev.cls==="down")down.push({e:e,ev:ev});else{same++;if(/^Au maximum/.test(ev.verdict))conf.push(e);}
+    var r=x.reps.map(num).filter(function(v){return v!=null;});if(r.length>=3&&r[0]-r[r.length-1]>=4)drops++;});
+  if(!n)return "";
+  var short=function(e){return e.n.replace(/ \(.*\)/,"").replace(" barre","").replace(" haltères","");};
+  if(w.p==="R")lines.push("Semaine de reprise : l'objectif était de retrouver les gestes, pas de forcer. C'est fait.");
+  else if(w.p==="D")lines.push("Semaine allégée : tu as gardé tes charges avec moitié moins de séries, ton corps récupère et assimile.");
+  else if(up.length&&!down.length)lines.push("Très bonne séance : "+up.length+" exercice"+(up.length>1?"s":"")+" prêt"+(up.length>1?"s":"")+" à monter, le reste tient bien.");
+  else if(down.length>=3)lines.push("Séance difficile : plusieurs charges étaient trop ambitieuses. On les recale, c'est comme ça qu'on progresse sans se bloquer.");
+  else if(down.length)lines.push("Séance correcte : l'essentiel est dans la fourchette, un réglage à faire.");
+  else lines.push("Séance solide : tout est dans la fourchette. On garde les charges et on va chercher des reps.");
+  if(up.length)lines.push("Ça monte sur "+up.map(function(u){return short(u.e)+" ("+fmtKg(u.ev.kg)+" kg)";}).join(", ")+".");
+  if(down.length)lines.push("On allège "+down.map(function(d){return short(d.e)+" ("+fmtKg(d.ev.kg)+" kg)";}).join(", ")+" : ce n'est pas un recul, c'est pour travailler dans la bonne zone.");
+  if(conf.length)lines.push("Au maximum sur "+conf.map(short).join(", ")+" : refais-le à la prochaine séance et on monte.");
+  if(drops>=2)lines.push("Tes dernières séries chutent beaucoup : prends tes repos en entier, lance le minuteur.");
+  var nx=WEEKS[wi+1];
+  if(nx){
+    var plans=SESS[s].ex.filter(function(e){return e.t!=="bw";}).slice(0,3).map(function(e){var sg=suggestion(wi+1,s,e);return short(e)+" "+(sg.kg!=null?fmtKg(sg.kg)+" kg":"");});
+    lines.push("<b>Prochaine fois pour "+GROUP[s]+"</b> : "+SESS[s].name+", semaine "+nx.n+(nx.p==="D"?" (semaine allégée)":"")+". "+plans.join(" · ")+".");
+  }
+  lines.push(OVERLAP[s]);
+  return '<div class="coach"><div class="ct">Le mot du coach</div>'+lines.map(function(l){return '<p>'+l+'</p>';}).join("")+'</div>';
+}
 function sessionRecap(wi,s){
   var w=WEEKS[wi],log=getLog(w.key,s),rows="",n=0;
   SESS[s].ex.forEach(function(e){var x=exData(log,e);if(!filled(x))return;
@@ -485,7 +522,7 @@ function sessionRecap(wi,s){
     var ic={up:"↑",down:"↓",same:"="}[ev.cls]||"=";
     rows+='<div class="rc"><span class="tpill t-'+ev.cls+'">'+ic+'</span><div><b>'+esc(e.n)+'</b><div class="muted">'+esc(ev.verdict)+(ev.next?'<br><span style="color:var(--text);font-weight:650">Prochaine fois : '+esc(ev.next)+'</span>':'')+(top?'<br><button class="hardbtn'+(x.hard?' on':'')+'" data-act="hard" data-e="'+e.id+'" data-w="'+wi+'" data-s="'+s+'">'+(x.hard?'✓ Noté : c\'était à la limite':'C\'était à la limite ?')+'</button>':'')+'</div></div></div>';});
   if(!n)return;
-  openModal('<div style="font-family:var(--display);font-weight:700;font-size:22px">Séance enregistrée</div><div class="muted" style="margin:4px 0 10px">Ce que l\'app ajuste pour la prochaine '+esc(SESS[s].name)+' :</div>'+rows+'<button class="btn primary" data-act="closeModal" style="margin-top:12px">OK</button>');
+  openModal('<div style="font-family:var(--display);font-weight:700;font-size:22px">Séance enregistrée</div>'+coachHTML(wi,s)+'<div class="muted" style="margin:12px 0 6px;font-weight:700">Exercice par exercice</div>'+rows+'<button class="btn primary" data-act="closeModal" style="margin-top:12px">OK</button>');
 }
 
 /* ================= État d'interface ================= */
@@ -560,6 +597,7 @@ function vSeance(){
   var P=PRIO[state.s];
   h+='<div class="prio p-'+P.lvl+'"><span class="plab">'+P.lab+'</span><span>'+P.txt+'</span></div>';
   if(!started())h+=startCard();
+  if(log&&log.done)h+=coachHTML(state.wi,state.s);
   h+='<div class="note">'+NOTE[w.p]+'</div>';
   S.ex.forEach(function(e,idx){
     var sg=suggestion(state.wi,state.s,e), x=exData(log,e)||{}, n=nSets(e,w.p), reps=x.reps||[];
