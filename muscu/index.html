@@ -106,7 +106,7 @@ textarea{width:100%;min-height:110px;border-radius:12px;background:#FBFAF8;color
 .modal{position:fixed;inset:0;background:rgba(20,18,14,.35);display:none;align-items:flex-end;justify-content:center;z-index:30;padding:12px}
 .modal.show{display:flex}
 .modal .sheet{background:var(--card);border-radius:22px;padding:18px;width:100%;max-width:520px;margin-bottom:var(--safe-b)}
-.chart{width:100%;height:170px;display:block}
+.chart{width:100%;height:220px;display:block}
 table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 table.tbl td,table.tbl th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
 table.tbl th{font-size:11px;color:var(--muted);font-weight:700}
@@ -245,6 +245,12 @@ nav.tabs button{font-size:10.5px}
 .coach p{margin:0 0 7px;font-size:14px;line-height:1.45}
 .coach p:last-child{margin-bottom:0;opacity:.85}
 .coach b{color:#fff}
+
+.legend{margin-top:6px;font-size:12px}
+.lgi{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-weight:650;color:var(--text)}
+.lgi i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.lgi i.sq2{height:3px}
+.lgi i.dash{background:repeating-linear-gradient(90deg,#777 0 4px,transparent 4px 7px)}
 </style>
 </head>
 <body>
@@ -651,7 +657,7 @@ function vMes(){
   h+='</div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><div class="muted">Moyenne de la semaine</div><div class="big" id="avgOut">'+(avg!=null?fmtKg(avg)+' kg':'—')+'</div></div></div>';
   h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:800">Tour de taille</div><div class="muted">'+(tailleWeek?'À mesurer cette semaine, au nombril, le matin.':'Toutes les 2 semaines (pas cette semaine).')+'</div></div><div class="field" style="width:96px"><label>cm</label><input inputmode="decimal" data-k="taille" value="'+esc(m.taille||"")+'" placeholder="cm" aria-label="Tour de taille en cm"></div></div></div>';
   h+=photoSection(w);
-  h+='<h3>Évolution du poids</h3><div class="card"><svg class="chart" id="chart" role="img" aria-label="Courbe du poids moyen par semaine"></svg><div class="muted">Repères : ~68 kg en semaine 14, 65–66 kg en semaine 25.</div></div>';
+  h+='<h3>Poids et tour de taille</h3><div class="card"><svg class="chart" id="chart" role="img" aria-label="Poids moyen et tour de taille par semaine, avec les objectifs"></svg><div id="chartLegend" class="legend"></div></div>';
   var rowsT=WEEKS.filter(function(x){var mm=DATA.meas[x.key];return mm&&(avgW(mm)!=null||num(mm.taille)!=null);});
   if(rowsT.length){h+='<h3>Historique</h3><div class="card"><table class="tbl"><thead><tr><th>Semaine</th><th>Poids moy.</th><th>Taille</th></tr></thead><tbody>'+rowsT.slice().reverse().map(function(x){var mm=DATA.meas[x.key];var a=avgW(mm);return '<tr><td>Semaine '+x.n+'</td><td>'+(a!=null?fmtKg(a)+' kg':'—')+'</td><td>'+(num(mm.taille)!=null?esc(mm.taille)+' cm':'—')+'</td></tr>';}).join("")+'</tbody></table></div>';}
   h+='<div class="card"><div style="font-weight:800;margin-bottom:6px">Ajuster par paliers de 150 kcal</div>'+
@@ -661,22 +667,44 @@ function vMes(){
    '<div class="kv"><span>Sèche : &gt; −0,7 kg/sem ou force en baisse</span><b>+150 kcal</b></div></div>';
   return h;
 }
+function firstVal(f){for(var i=0;i<WEEKS.length;i++){var v=f(i);if(v!=null)return {i:i,v:v};}return null;}
+function weightTarget(i,W0){var v=W0;if(i<=1)return W0;v=W0+0.2*(Math.min(i,13)-1);if(i>13)v-=0.23*(Math.min(i,24)-13);return v;}
+function waistTarget(i,T0){if(i<=13)return T0+0.5*i/13;if(i<=24)return T0+0.5-4.5*(i-13)/11;return T0-4;}
 function drawChart(){
   var svg=document.getElementById("chart");if(!svg)return;
-  var W=svg.clientWidth||330,H=170,pl=34,pr=8,pt=10,pb=22;
-  var pts=WEEKS.map(function(w){var m=DATA.meas[w.key];return {i:w.i,v:m?avgW(m):null,p:w.p};});
-  var vals=pts.filter(function(p){return p.v!=null;}).map(function(p){return p.v;});
-  var lo=Math.min.apply(null,vals.concat([64])),hi=Math.max.apply(null,vals.concat([69]));lo=Math.floor(lo-0.5);hi=Math.ceil(hi+0.5);
-  function X(i){return pl+(W-pl-pr)*i/31;} function Y(v){return pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));}
-  var s="";
-  var bands=[[0,0,"#C9C4BA"],[1,14,"#2F5FB3"],[14,25,"#C85A22"],[25,31,"#23885A"]];
-  bands.forEach(function(b){s+='<rect x="'+X(b[0])+'" y="'+(H-pb+4)+'" width="'+Math.max(2,X(b[1])-X(b[0]))+'" height="4" rx="2" fill="'+b[2]+'"/>';});
-  for(var v=lo;v<=hi;v++){if((v-lo)%((hi-lo)>8?2:1))continue;s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#ECE9E2"/><text x="'+(pl-6)+'" y="'+(Y(v)+4)+'" fill="#9A958B" font-size="10" text-anchor="end">'+v+'</text>';}
-  var path="",first=true;pts.forEach(function(p){if(p.v==null)return;path+=(first?"M":"L")+X(p.i).toFixed(1)+","+Y(p.v).toFixed(1);first=false;});
-  if(path)s+='<path d="'+path+'" fill="none" stroke="#1B1B1A" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-  pts.forEach(function(p){if(p.v!=null)s+='<circle cx="'+X(p.i)+'" cy="'+Y(p.v)+'" r="3.5" fill="#1B1B1A"/>';});
-  if(!vals.length)s+='<text x="'+(W/2)+'" y="'+(H/2)+'" fill="#9A958B" font-size="13" text-anchor="middle">Saisis tes pesées pour voir la courbe</text>';
+  var W=svg.clientWidth||330,H=220,pl=34,pr=34,pt=24,pb=26;
+  var wv=function(i){var m=DATA.meas[WEEKS[i].key];return m?avgW(m):null;};
+  var tv=function(i){var m=DATA.meas[WEEKS[i].key];return m?num(m.taille):null;};
+  var fw=firstVal(wv), ft=firstVal(tv);
+  var W0=fw?fw.v:65, T0=ft?ft.v:null;
+  var wT=WEEKS.map(function(w){return weightTarget(w.i,W0);}), tT=T0!=null?WEEKS.map(function(w){return waistTarget(w.i,T0);}):[];
+  var wVals=WEEKS.map(function(w){return wv(w.i);}), tVals=WEEKS.map(function(w){return tv(w.i);});
+  var wAll=wT.concat(wVals.filter(function(v){return v!=null;})), tAll=tT.concat(tVals.filter(function(v){return v!=null;}));
+  var wl=Math.floor(Math.min.apply(null,wAll)-0.5), wh=Math.ceil(Math.max.apply(null,wAll)+0.5);
+  var tl=tAll.length?Math.floor(Math.min.apply(null,tAll)-1):0, th=tAll.length?Math.ceil(Math.max.apply(null,tAll)+1):1;
+  function X(i){return pl+(W-pl-pr)*i/31;} function YW(v){return pt+(H-pt-pb)*(1-(v-wl)/(wh-wl));} function YT(v){return pt+(H-pt-pb)*(1-(v-tl)/(th-tl));}
+  var INK="#1D2330",OR="#D2622B",s="";
+  var bands=[[0,1,"#C9C4BA"],[1,14,"#2E5B9E"],[14,25,"#C4561F"],[25,31,"#2C845A"]];
+  bands.forEach(function(b){s+='<rect x="'+X(b[0])+'" y="'+(H-pb+6)+'" width="'+Math.max(2,X(b[1])-X(b[0])-2)+'" height="4" rx="2" fill="'+b[2]+'"/>';});
+  [1,14,25].forEach(function(i){s+='<text x="'+X(i)+'" y="'+(H-2)+'" fill="#9A958B" font-size="9" text-anchor="middle">S'+(i+1)+'</text>';});
+  var nW=wh-wl,stepW=nW>8?2:1;
+  for(var v=wl;v<=wh;v+=stepW){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+YW(v)+'" y2="'+YW(v)+'" stroke="#ECE9E2"/><text x="'+(pl-5)+'" y="'+(YW(v)+3.5)+'" fill="'+INK+'" font-size="10" text-anchor="end">'+v+'</text>';}
+  if(T0!=null){var nT=th-tl,stepT=nT>8?2:1;for(var c=tl;c<=th;c+=stepT){s+='<text x="'+(W-pr+5)+'" y="'+(YT(c)+3.5)+'" fill="'+OR+'" font-size="10">'+c+'</text>';}}
+  s+='<text x="'+(pl-5)+'" y="10" fill="'+INK+'" font-size="9.5" font-weight="700" text-anchor="end">kg</text>';
+  if(T0!=null)s+='<text x="'+(W-pr+5)+'" y="10" fill="'+OR+'" font-size="9.5" font-weight="700">cm</text>';
+  function path(vals,Y){var d="",pen=false;vals.forEach(function(v,i){if(v==null){return;}d+=(pen?"L":"M")+X(i).toFixed(1)+","+Y(v).toFixed(1);pen=true;});return d;}
+  s+='<path d="'+path(wT,YW)+'" fill="none" stroke="'+INK+'" stroke-width="1.6" stroke-dasharray="4 4" opacity=".45"/>';
+  if(T0!=null)s+='<path d="'+path(tT,YT)+'" fill="none" stroke="'+OR+'" stroke-width="1.6" stroke-dasharray="4 4" opacity=".55"/>';
+  var pw=path(wVals,YW);if(pw)s+='<path d="'+pw+'" fill="none" stroke="'+INK+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  var pt2=path(tVals,YT);if(pt2&&T0!=null)s+='<path d="'+pt2+'" fill="none" stroke="'+OR+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  wVals.forEach(function(v,i){if(v!=null)s+='<circle cx="'+X(i)+'" cy="'+YW(v)+'" r="3.5" fill="'+INK+'"/>';});
+  if(T0!=null)tVals.forEach(function(v,i){if(v!=null)s+='<rect x="'+(X(i)-3.5)+'" y="'+(YT(v)-3.5)+'" width="7" height="7" rx="1.5" fill="'+OR+'"/>';});
+  if(!fw&&!ft)s+='<text x="'+(W/2)+'" y="'+(H/2)+'" fill="#9A958B" font-size="13" text-anchor="middle">Saisis tes pesées pour voir la courbe</text>';
   svg.setAttribute("viewBox","0 0 "+W+" "+H);svg.innerHTML=s;
+  var lg=document.getElementById("chartLegend");
+  if(lg){var endW=wT[24],endT=T0!=null?tT[24]:null;
+    lg.innerHTML='<span class="lgi"><i style="background:'+INK+'"></i>Poids moyen (kg)</span><span class="lgi"><i class="sq2" style="background:'+OR+'"></i>Tour de taille (cm)</span><span class="lgi"><i class="dash"></i>Objectif</span>'+
+    '<div class="muted" style="margin-top:6px">Objectif poids : '+fmtKg(W0)+' → ~'+fmtKg(Math.round(wT[13]*10)/10)+' kg en semaine 14, puis ~'+fmtKg(Math.round(endW*10)/10)+' kg en semaine 25.'+(endT!=null?' Tour de taille : stable (≤ +1 cm) jusqu\'à la semaine 14, puis '+fmtKg(T0)+' → ~'+fmtKg(Math.round(endT))+' cm en semaine 25.':' Note ton tour de taille pour voir sa courbe.')+'</div>';}
 }
 function vInfo(){
   var isPWA=!db&&IS_PWA;
