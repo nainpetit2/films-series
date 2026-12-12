@@ -297,19 +297,19 @@ var SESS={
   {id:"C1",n:"Élévations latérales",pair:1,s:3,lo:12,hi:20,kg:6,t:"db",rest:45},
   {id:"C2",n:"Curl au pupitre (barre, 2 bras)",s:3,lo:8,hi:12,kg:17.5,t:"bar",rest:45}]},
  J:{name:"Jambes",short:"Mar",focus:"Quadriceps · fessiers · ischios · abdos",ex:[
-  {id:"1",n:"Squat barre (dans le support)",s:4,lo:6,hi:8,kg:45,t:"bar",rest:120},
+  {id:"1",n:"Squat barre (dans le support)",s:3,lo:6,hi:8,kg:45,t:"bar",rest:120},
   {id:"2",n:"RDL barre (jambes tendues)",s:3,lo:8,hi:10,kg:50,t:"bar",rest:120},
   {id:"3",n:"Fentes bulgares haltères",pair:1,s:3,lo:8,hi:12,kg:10,t:"db",rest:75,note:"reps par côté"},
-  {id:"4a",n:"Leg extension (module rouleaux)",s:3,lo:12,hi:15,kg:15,t:"mach",rest:0,note:"enchaîner avec 4b"},
-  {id:"4b",n:"Leg curl (module rouleaux)",s:3,lo:10,hi:15,kg:10,t:"mach",rest:60},
-  {id:"5",n:"Relevés de jambes allongé",s:2,lo:10,hi:15,kg:null,t:"bw",rest:45}]},
- HB:{name:"Haut B",short:"Jeu",focus:"Épaules · dos · bras",ex:[
+  {id:"4",n:"Leg curl (module rouleaux)",s:3,lo:10,hi:15,kg:10,t:"mach",rest:60},
+  {id:"5",n:"Relevés de jambes allongé",s:3,lo:10,hi:15,kg:null,t:"bw",rest:45}]},
+ HB:{name:"Haut B",short:"Jeu",focus:"Épaules · dos · bras · abdos",ex:[
   {id:"A1",n:"Développé militaire barre debout",s:4,lo:6,hi:8,kg:30,t:"bar",rest:75},
   {id:"A2",n:"Rowing haltères buste appuyé",pair:1,s:4,lo:10,hi:12,kg:14,t:"db",rest:75,note:"tractions si barre installée"},
   {id:"B1",n:"Développé couché prise serrée",s:3,lo:8,hi:10,kg:37.5,t:"bar",rest:60},
   {id:"B2",n:"Oiseau penché (ou face pull)",pair:1,s:3,lo:15,hi:20,kg:7,t:"db",rest:60},
   {id:"C1",n:"Curl barre",s:3,lo:8,hi:12,kg:25,t:"bar",rest:45},
-  {id:"C2",n:"Barre au front",s:3,lo:10,hi:12,kg:20,t:"bar",rest:45}]},
+  {id:"C2",n:"Barre au front",s:3,lo:10,hi:12,kg:20,t:"bar",rest:45},
+  {id:"D",n:"Relevés de jambes allongé",s:3,lo:10,hi:15,kg:null,t:"bw",rest:45}]},
  HC:{name:"Haut C",short:"Sam",focus:"Épaules · pecs · bras",ex:[
   {id:"A1",n:"Développé haltères assis (épaules)",pair:1,s:3,lo:8,hi:12,kg:12,t:"db",rest:75},
   {id:"A2",n:"Pompes pieds surélevés",s:3,lo:8,hi:15,kg:null,t:"bw",rest:75,note:"lestées au-delà de 15 reps"},
@@ -320,10 +320,10 @@ var SESS={
   {id:"D",n:"Roulette abdo (ou crunch lesté)",s:3,lo:10,hi:15,kg:null,t:"bw",rest:45}]}
 };
 var PRIO={
- J:{lvl:"ess",lab:"Essentielle",txt:"Ta seule séance jambes de la semaine. À ne jamais sauter."},
  HA:{lvl:"ess",lab:"Essentielle",txt:"Développé couché et rowing : la base des pecs et du dos."},
- HB:{lvl:"imp",lab:"Importante",txt:"Épaules et bras. À garder si possible ; à sauter en 2e choix seulement."},
- HC:{lvl:"opt",lab:"Peut sauter",txt:"Séance de volume en plus : la première à sauter si tu manques de temps."}
+ HB:{lvl:"imp",lab:"Prioritaire",txt:"Épaules, bras et abdos : ta priorité. À garder si possible."},
+ HC:{lvl:"imp",lab:"Prioritaire",txt:"Épaules, pecs, bras et abdos : ta priorité. À garder si possible."},
+ J:{lvl:"opt",lab:"Peut sauter",txt:"Le vélo entretient déjà tes jambes : c'est la séance à sauter si tu n'en fais que 3. Mais pas 2 semaines de suite."}
 };
 var PH={R:{n:"Reprise",c:"R"},C:{n:"Construction",c:"C"},D:{n:"Deload",c:"D"},S:{n:"Sèche",c:"S"},F:{n:"Finition",c:"F"}};
 var PCODES="RCCCCDCCCCCDCCSSSSSDSSSSSFFFFFFF".split("");
@@ -530,7 +530,7 @@ function measureDebrief(){
   // interprétation croisée
   if(rate!=null){
     if(base==="C"){
-      if(rate<0.05){verdict="Tu ne prends pas assez";L.push("Ton poids ne monte pas"+(dT!=null&&dT<=0.5?" et ton tour de taille est stable":"")+" : tu ne manges pas assez pour construire du muscle.");action="Ajoute 150 à 300 kcal par jour : 30 g d'amandes + une banane, ou un 2e shaker au lait.";}
+      if(rate<0.05){verdict="Tu ne prends pas assez";L.push("Ton poids ne monte pas"+(dT!=null&&dT<=0.5?" et ton tour de taille est stable":"")+" : tu ne manges pas assez pour construire du muscle.");action="Ajoute 150 à 300 kcal par jour : 30 g d'amandes + une banane, ou un 2e shaker au lait. Le jour de ta sortie vélo, mange nettement plus : elle brûle environ 2 000 kcal.";}
       else if(rate>0.4&&dT!=null&&dT>1){verdict="Un peu trop vite";L.push("Poids et tour de taille montent vite tous les deux : une partie de la prise est du gras.");action="Retire 150 kcal par jour : supprime le snack d'amandes ou réduis les féculents du soir.";}
       else if(rate>0.4&&cur<=4){verdict="Rapide, mais normal au début";L.push("Ça monte vite, mais en début de programme c'est surtout de l'eau : la créatine et les glucides remplissent les muscles. Rien à corriger avant 2 semaines de plus.");action="Rien à changer pour l'instant.";}
       else if(rate>0.4){verdict="Un peu trop vite";L.push("Tu prends plus de 0,4 kg par semaine : au-delà de 0,35, c'est surtout du gras.");action="Retire 150 kcal par jour.";}
@@ -736,7 +736,7 @@ function vSeance(){
     h+='<button class="donebtn'+(done?' is':'')+'" data-act="done">'+(done?'✓ Séance faite':'Terminer la séance')+'</button>';
     if(!done)h+='<button class="skipbtn" data-act="skip">Passer cette séance</button>';
   }
-  h+='<div class="note" style="margin-top:12px;text-align:center">Pas le temps pour tout ? Ordre pour sauter : <b>Haut C</b>, puis Haut B. Jamais Jambes.</div>';
+  h+='<div class="note" style="margin-top:12px;text-align:center">Pas le temps pour tout ? Saute <b>Jambes</b> (le vélo entretient tes jambes), mais pas 2 semaines de suite.</div>';
   return h;
 }
 function startCard(){
@@ -831,7 +831,7 @@ function vInfo(){
   '<div class="kv"><span>Créatine</span><b>3–5 g/jour</b></div>'+
   '<div class="kv"><span>Petit-déj</span><b>skyr + flocons, ou 3 œufs</b></div>'+
   '<div class="kv"><span>Après séance</span><b>shaker dans 300 ml de lait</b></div></div>';
-  h+='<h3>Cardio</h3><div class="card"><div class="muted" style="color:var(--text)">Vélo zone 2, 45 min à 2 h : 1 sortie (construction), 2 sorties + 8 000–10 000 pas (sèche). Course ≤ 45 min, jamais la veille de Jambes.</div></div>';
+  h+='<h3>Cardio</h3><div class="card"><div class="muted" style="color:var(--text)">Ta sortie vélo de 80–100 km : garde une allure où tu peux parler, et jamais la veille de Jambes. Elle brûle environ 1 800 à 2 200 kcal : mange en roulant (40–60 g de glucides par heure) et fais un vrai repas après, sinon tu ne prendras pas de poids en construction. En sèche : ajoute 8 000–10 000 pas par jour.</div></div>';
   h+='<h3>Sauvegarde</h3><div class="card">';
   if(IS_PWA){
     if(sbSess)h+='<div class="muted">Sauvegarde en ligne active avec <b style="color:var(--text)">'+esc(sbSess.user.email||"ton compte")+'</b>. Tout ce que tu notes hors ligne part automatiquement dès que le réseau revient. Les photos restent sur l\'iPhone.</div><button class="btn" data-act="syncNow">Synchroniser maintenant</button><button class="btn" data-act="sbOut">Se déconnecter</button>';
@@ -851,12 +851,16 @@ function vInfo(){
 function openSkip(){
   var P=PRIO[state.s], S=SESS[state.s], w=WEEKS[state.wi];
   var others=SESS_ORDER.filter(function(k){var l=getLog(w.key,k);return k!==state.s&&!(l&&(l.done||l.skipped));});
-  var hcFree=others.indexOf("HC")>=0;
+  var jFree=others.indexOf("J")>=0;
+  var prevJ=state.wi>0?getLog(WEEKS[state.wi-1].key,"J"):null, jSkippedLast=state.wi>0&&!(prevJ&&prevJ.done);
   var html='<div style="font-family:var(--display);font-weight:700;font-size:21px">Passer '+S.name+' ?</div>';
-  if(P.lvl==="opt")html+='<div class="muted" style="margin-top:6px">C\'est la bonne séance à sauter : elle apporte du volume en plus, mais l\'essentiel est fait par Haut A, Jambes et Haut B.</div>';
-  else if(P.lvl==="imp")html+='<div class="muted" style="margin-top:6px">'+(hcFree?'Si tu ne peux faire que 3 séances cette semaine, saute plutôt <b>Haut C</b> et fais Haut B à sa place.':'Haut C est déjà faite ou passée : tu peux sauter Haut B, mais ne saute pas plus d\'une séance sur la semaine si possible.')+'</div>';
-  else html+='<div class="skipwarn"><b>Séance essentielle.</b> '+(state.s==="J"?'C\'est ta seule séance jambes : la sauter, c\'est zéro travail des jambes cette semaine.':'Développé couché et rowing sont tes deux exercices principaux du haut du corps.')+(hcFree?' Fais-la à la place de <b>Haut C</b>, même un autre jour.':' Si possible, décale-la plutôt que de la sauter.')+'</div>';
-  if(P.lvl==="ess")html+='<button class="btn primary" data-act="closeModal" style="margin-top:14px">Je la garde</button><button class="btn" data-act="doSkip">Passer quand même</button>';
+  if(state.s==="J"){
+    if(jSkippedLast)html+='<div class="skipwarn"><b>2e semaine sans Jambes.</b> Le vélo entretient l\'endurance, pas la force : sans séance jambes pendant 2 semaines, tu perds du terrain. Si tu dois sauter une séance cette semaine, saute plutôt <b>Haut C</b>.</div>';
+    else html+='<div class="muted" style="margin-top:6px">C\'est la bonne séance à sauter : ta priorité est le haut du corps, et le vélo fait travailler tes jambes. Fais-la bien la semaine prochaine.</div>';
+  } else if(P.lvl==="imp")html+='<div class="muted" style="margin-top:6px">'+(jFree&&!jSkippedLast?'Si tu ne peux faire que 3 séances cette semaine, saute plutôt <b>Jambes</b> et garde '+S.name+' : c\'est ta priorité (épaules, bras, abdos).':'Tu peux la passer. Mais c\'est ta priorité : si tu peux la décaler à un autre jour, c\'est mieux.')+'</div>';
+  else html+='<div class="skipwarn"><b>Séance essentielle.</b> Développé couché et rowing sont tes deux exercices principaux du haut du corps.'+(jFree?' Si tu ne peux faire que 3 séances, saute plutôt <b>Jambes</b>.':' Si possible, décale-la plutôt que de la sauter.')+'</div>';
+  var strong=(P.lvl==="ess")||(state.s==="J"&&jSkippedLast);
+  if(strong)html+='<button class="btn primary" data-act="closeModal" style="margin-top:14px">Je la garde</button><button class="btn" data-act="doSkip">Passer quand même</button>';
   else html+='<button class="btn primary" data-act="doSkip" style="margin-top:14px">Oui, passer cette séance</button><button class="btn" data-act="closeModal">Annuler</button>';
   openModal(html);
 }
@@ -871,7 +875,7 @@ var INFO={
 "J:2":{m:["Ischios (arrière des cuisses)","Fessiers","Bas du dos"],s:["Debout, barre en main, genoux légèrement fléchis.","Pousse les fesses en arrière, la barre glisse le long des cuisses, dos plat.","Descends jusqu'à sentir l'étirement des ischios (sous les genoux), puis remonte en serrant les fessiers."],e:"Arrondir le dos pour descendre plus bas."},
 "J:3":{m:["Quadriceps","Fessiers"],s:["Dos au banc, pose le dessus du pied arrière dessus. Pied avant à un grand pas devant.","Descends droit jusqu'à ce que le genou arrière frôle le sol.","Remonte en poussant sur le talon avant. Toutes les reps d'une jambe, puis l'autre."],e:"Pied avant trop près : le genou part loin devant."},
 "J:4a":{m:["Quadriceps (avant des cuisses)"],s:["Assis au bout du banc, le dessus des chevilles calé sous les rouleaux du bas, genoux au bord du siège.","Tends les jambes jusqu'à l'horizontale et serre les cuisses 1 s en haut.","Redescends lentement, en 2–3 s. Charge les disques sur la tige du module."],e:"Donner un coup de reins pour lancer la charge."},
-"J:4b":{m:["Ischios (arrière des cuisses)"],s:["Allongé sur le ventre sur le banc, genoux juste au bord, l'arrière des chevilles sous les rouleaux.","Ramène les talons vers les fesses, hanches collées au banc.","Redescends lentement jusqu'à presque jambes tendues."],e:"Décoller les hanches du banc."},
+"J:4":{m:["Ischios (arrière des cuisses)"],s:["Allongé sur le ventre sur le banc, genoux juste au bord, l'arrière des chevilles sous les rouleaux.","Ramène les talons vers les fesses, hanches collées au banc.","Redescends lentement jusqu'à presque jambes tendues."],e:"Décoller les hanches du banc."},
 "J:5":{m:["Abdominaux (bas du ventre)"],s:["Allongé sur le dos, mains sous les fesses, jambes presque tendues.","Monte les jambes jusqu'à la verticale.","Redescends lentement sans toucher le sol, bas du dos collé au sol."],e:"Creuser le bas du dos."},
 "HB:A1":{m:["Épaules (avant et côtés)","Triceps","Haut des pectoraux","Gainage"],s:["Barre sur le haut de la poitrine, mains un peu plus larges que les épaules.","Serre fessiers et abdos, puis pousse la barre au-dessus de la tête.","En haut, la tête passe légèrement sous la barre. Redescends contrôlé."],e:"Se cambrer en arrière pour pousser."},
 "HB:A2":{m:["Haut du dos","Arrière des épaules","Grand dorsal"],s:["Banc incliné à 30–45°, allonge-toi ventre contre le dossier.","Tire les deux haltères vers les hanches et serre les omoplates 1 s.","Redescends jusqu'à bras tendus."],e:"Décoller la poitrine du banc."},
@@ -879,6 +883,7 @@ var INFO={
 "HB:B2":{m:["Arrière des épaules","Haut du dos"],s:["Buste penché presque parallèle au sol, haltères légers, coudes un peu fléchis.","Ouvre les bras sur les côtés jusqu'à hauteur du dos.","Redescends lentement. Variante élastique : tire vers le front en écartant les mains."],e:"Prendre trop lourd et tirer avec le dos."},
 "HB:C1":{m:["Biceps","Avant-bras"],s:["Debout, coudes collés au corps.","Monte la barre sans balancer le buste.","Descends lentement jusqu'à bras tendus."],e:"Donner de l'élan avec le dos."},
 "HB:C2":{m:["Triceps"],s:["Allongé sur le banc, barre tenue bras tendus au-dessus de la poitrine.","Plie seulement les coudes pour descendre la barre vers le front.","Coudes fixes, pointés vers le plafond, puis remonte."],e:"Écarter les coudes."},
+"HB:D":{m:["Abdominaux (bas du ventre)"],s:["Allongé sur le dos, mains sous les fesses, jambes presque tendues.","Monte les jambes jusqu'à la verticale.","Redescends lentement sans toucher le sol, bas du dos collé au sol."],e:"Creuser le bas du dos."},
 "HC:A1":{m:["Épaules","Triceps"],s:["Assis, dossier du banc vertical ou presque, haltères à hauteur des oreilles.","Pousse au-dessus de la tête, sans cogner les haltères.","Redescends à hauteur des oreilles, dos collé au dossier."],e:"Se cambrer."},
 "HC:A2":{m:["Haut des pectoraux","Épaules","Triceps","Gainage"],s:["Pieds sur le banc, mains au sol un peu plus larges que les épaules.","Corps gainé et droit comme une planche, descends la poitrine près du sol.","Remonte. Au-delà de 15 reps, ajoute un sac à dos lesté."],e:"Laisser les fesses tomber."},
 "HC:B1":{m:["Épaules, partie latérale (la largeur)"],s:["Même mouvement que les élévations de Haut A.","Dernière série : quand tu n'y arrives plus, prends tout de suite plus léger et continue.","Exemple : 6 kg jusqu'à l'échec, puis 4 kg, puis 3 kg, sans pause."],e:"Hausser les épaules."},
@@ -974,13 +979,13 @@ function analyse(k){
   var done=0,planned=0,legsMissed=0,emptyDone=0,skippedN=0,skippedEss=[];
   wk.forEach(function(w){SESS_ORDER.forEach(function(s){planned++;var l=getLog(w.key,s);if(l&&l.skipped){skippedN++;if(PRIO[s].lvl!=="opt")skippedEss.push(SESS[s].name);}
     if(l&&l.done){done++;var any=SESS[s].ex.some(function(e){return filled(exData(l,e));});if(!any)emptyDone++;}else if(s==="J")legsMissed++;});});
-  if(skippedN&&!skippedEss.length)R.good.push(skippedN===1?"Une séance passée, et c'était la bonne (Haut C).":skippedN+" séances passées, uniquement des Haut C : bon choix.");
-  if(skippedEss.length)R.bad.push("Séance"+(skippedEss.length>1?"s":"")+" importante"+(skippedEss.length>1?"s":"")+" passée"+(skippedEss.length>1?"s":"")+" : "+skippedEss.join(", ")+". La prochaine fois, saute plutôt Haut C.");
+  if(skippedN&&!skippedEss.length&&legsMissed<2)R.good.push("Séance passée : Jambes, c'était le bon choix vu ta priorité au haut du corps.");
+  if(skippedEss.length)R.bad.push("Séance"+(skippedEss.length>1?"s":"")+" du haut du corps passée"+(skippedEss.length>1?"s":"")+" : "+skippedEss.join(", ")+". C'est ta priorité : la prochaine fois, saute plutôt Jambes.");
   R.stats.done=done;R.stats.planned=planned;
   if(done>=7)R.good.push("Assiduité au top : "+done+"/"+planned+" séances.");
   else if(done>=6)R.good.push("Bonne assiduité : "+done+"/"+planned+" séances (le minimum visé est 6).");
   else R.bad.push("Seulement "+done+"/"+planned+" séances. En dessous de 6 sur 15 jours, la progression ralentit nettement.");
-  if(legsMissed>0&&done>0&&skippedEss.indexOf("Jambes")<0)R.bad.push("Séance Jambes non faite "+legsMissed+" fois. C'est celle à garder : saute plutôt Haut C.");
+  if(legsMissed>=2&&done>0)R.bad.push("Pas de séance Jambes sur ces 2 semaines. Le vélo entretient l'endurance, pas la force ni la forme des cuisses : fais-la la semaine prochaine, quitte à sauter Haut C.");
   if(emptyDone>0)R.odd.push(emptyDone+" séance"+(emptyDone>1?"s":"")+" marquée"+(emptyDone>1?"s":"")+" faite"+(emptyDone>1?"s":"")+" sans aucune charge notée : l'appli ne peut pas te proposer les bonnes charges.");
   // poids
   var wa=[wAvgWeek(a),wAvgWeek(b)].filter(function(v){return v!=null;});
@@ -995,7 +1000,7 @@ function analyse(k){
   else{
     var rs=fmtSigned(rate,2)+" kg/sem";
     if(base==="C"){
-      if(rate<-0.1){R.odd.push("Tu perds du poids ("+rs+") en pleine phase de construction : tu ne manges pas assez. C'est la cause n°1 d'une prise de muscle qui stagne.");R.change.push("Ajoute 300 kcal par jour dès maintenant : par exemple 30 g d'amandes + 1 banane + un 2e shaker au lait.");}
+      if(rate<-0.1){R.odd.push("Tu perds du poids ("+rs+") en pleine phase de construction : tu ne manges pas assez. C'est la cause n°1 d'une prise de muscle qui stagne.");R.change.push("Ajoute 300 kcal par jour dès maintenant : par exemple 30 g d'amandes + 1 banane + un 2e shaker au lait. Et mange bien le jour de ta sortie vélo : elle brûle environ 2 000 kcal.");}
       else if(rate<0.1){R.bad.push("Poids quasi stable ("+rs+") : pour construire, vise +0,1 à +0,35 kg/sem.");R.change.push("Ajoute 150 kcal par jour : 30 g d'amandes, ou une portion de féculents en plus au dîner les jours d'entraînement.");}
       else if(rate>0.35){R.bad.push("Prise de poids trop rapide ("+rs+") : au-delà de +0,35 kg/sem, c'est surtout du gras.");R.change.push("Retire 150 kcal par jour : supprime le snack d'amandes ou réduis les féculents du soir.");}
       else R.good.push("Poids dans la cible ("+rs+") : tu construis sans trop stocker.");
