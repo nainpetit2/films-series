@@ -251,6 +251,14 @@ nav.tabs button{font-size:10.5px}
 .lgi i{width:14px;height:3px;border-radius:2px;display:inline-block}
 .lgi i.sq2{height:3px}
 .lgi i.dash{background:repeating-linear-gradient(90deg,#777 0 4px,transparent 4px 7px)}
+
+.quote{background:var(--card);border-radius:20px;padding:14px 16px;margin:10px 0 12px;border:1px solid rgba(210,98,43,.25);box-shadow:var(--shadow)}
+.quote .qt{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.quote p{margin:0;font-family:var(--display);font-size:18px;line-height:1.35;font-weight:600;color:var(--text)}
+.quote span{display:block;margin-top:8px;font-size:12.5px;color:var(--muted);font-weight:600}
+.mile{background:linear-gradient(135deg,#D2622B,#B04A1C);color:#fff;border-radius:20px;padding:14px 16px;margin:10px 0 0;display:flex;flex-direction:column;gap:4px}
+.mile b{font-family:var(--display);font-size:20px}
+.mile span{font-size:14px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -488,6 +496,54 @@ function suggestion(wi,s,e){
   else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" "+(ev.why||("Vise "+e.hi+" reps sur chaque série."));}
   return res;
 }
+/* ===== Motivation : phrases avant / après séance ===== */
+var Q_BEFORE=[
+ ["Au milieu de l'hiver, j'apprenais enfin qu'il y avait en moi un été invincible.","Albert Camus"],
+ ["Le plus dur, c'est de passer la porte du garage. Le reste, tu sais faire.","Le coach"],
+ ["Nous souffrons plus souvent en imagination que dans la réalité.","Sénèque"],
+ ["Tu n'as pas besoin d'avoir envie. Tu as juste besoin de commencer : l'envie arrive souvent pendant l'échauffement.","Le coach"],
+ ["Ce n'est pas parce que les choses sont difficiles que nous n'osons pas, c'est parce que nous n'osons pas qu'elles sont difficiles.","Sénèque"],
+ ["Commence là où tu es. Utilise ce que tu as. Fais ce que tu peux.","Arthur Ashe"],
+ ["Personne ne te voit dans ce garage. C'est justement pour ça que ça compte : c'est pour toi.","Le coach"],
+ ["La vie, c'est comme une bicyclette : il faut avancer pour ne pas perdre l'équilibre.","Albert Einstein"],
+ ["Une séance moyenne vaut infiniment mieux qu'une séance parfaite qui n'a pas lieu.","Le coach"],
+ ["Ce ne sont pas les choses qui nous troublent, mais les jugements que nous portons sur elles.","Épictète"],
+ ["Un voyage de mille lieues commence toujours par un premier pas.","Lao Tseu"],
+ ["La motivation te fait commencer. L'habitude te fait continuer.","Jim Ryun"],
+ ["Il fait froid, il est tard, tu es fatigué. Et tu y vas quand même : c'est exactement comme ça que la confiance se reconstruit.","Le coach"],
+ ["Rien n'est plus fort que l'habitude.","Ovide"],
+ ["La force ne vient pas des capacités physiques, mais d'une volonté indomptable.","Gandhi"],
+ ["Aujourd'hui, ne pense pas aux 32 semaines. Pense juste à la première série.","Le coach"],
+ ["Il n'y a pas de vent favorable pour celui qui ne sait pas où il va. Toi, tu sais.","Sénèque (et le coach pour la fin)"],
+ ["Tu ne te bats contre personne ici. Juste contre la barre, et elle finit toujours par céder.","Le coach"]
+];
+var Q_AFTER=[
+ ["Chaque séance est une promesse tenue envers toi-même. Tu viens d'en tenir une de plus.","Le coach"],
+ ["Ce qui fait obstacle à l'action fait avancer l'action. Ce qui barre la route devient la route.","Marc Aurèle"],
+ ["Ce que tu as fait ce soir, personne ne pourra te l'enlever.","Le coach"],
+ ["Nous sommes ce que nous faisons de manière répétée. L'excellence n'est donc pas un acte, mais une habitude.","Will Durant, à propos d'Aristote"],
+ ["La confiance ne se décrète pas, elle s'accumule. Une séance à la fois.","Le coach"],
+ ["Tombe sept fois, relève-toi huit.","Proverbe japonais"],
+ ["Le corps change lentement. Le regard que tu portes sur toi change à chaque séance tenue.","Le coach"],
+ ["Il faut imaginer Sisyphe heureux.","Albert Camus"],
+ ["Les jours difficiles comptent double.","Le coach"],
+ ["Deviens ce que tu es.","Friedrich Nietzsche"],
+ ["C'est dans la difficulté que l'on voit ce que valent les hommes.","Épictète"],
+ ["Tu n'as pas fait ça pour quelqu'un d'autre. Tu l'as fait pour toi. Garde ça en tête en refermant la porte du garage.","Le coach"],
+ ["On ne se baigne jamais deux fois dans le même fleuve. Tu n'es déjà plus tout à fait le même qu'au début.","Héraclite (et le coach)"],
+ ["Le seul mauvais entraînement est celui qui n'a pas eu lieu. Celui-ci a eu lieu.","Le coach"],
+ ["Ta valeur ne se mesure pas aux kilos sur la barre. Mais chaque fois que tu reviens, tu te prouves que tu tiens parole.","Le coach"],
+ ["Prends soin de toi ce soir : mange, dors, récupère. C'est là que le muscle se construit.","Le coach"]
+];
+var Q_SKIP=["Passer une séance n'efface rien de ce que tu as construit. Repose-toi, et reviens à la prochaine.","Une semaine chargée, ça arrive. L'important, c'est de revenir, pas d'être parfait.","Écouter sa fatigue, c'est aussi prendre soin de soi. Le programme t'attendra."];
+var MILESTONES={1:"Première séance faite. Le plus difficile, c'était de commencer : c'est fait.",5:"5 séances. Tu as passé le cap où beaucoup abandonnent.",10:"10 séances. Ce n'est plus un essai, c'est une habitude.",20:"20 séances. Regarde d'où tu es parti : tes charges le disent mieux que moi.",30:"30 séances. Tu as tenu au cœur de l'hiver, dans le froid. Retiens-le.",40:"40 séances. La personne qui doutait au début n'aurait pas cru ça possible.",50:"50 séances. Cinquante promesses tenues envers toi-même.",75:"75 séances. Tu fais partie des gens qui vont au bout.",100:"100 séances. Aucun mot ne suffit : tu l'as fait."};
+var LS_Q="muscu_q_v1";
+function totalDone(){var n=0;Object.keys(DATA.logs).forEach(function(k){if(DATA.logs[k].done)n++;});return n;}
+function dayQuote(){var d=new Date(),k=d.getFullYear()*372+d.getMonth()*31+d.getDate();return Q_BEFORE[k%Q_BEFORE.length];}
+function nextAfterQuote(key){var st=lsGet(LS_Q,{i:0,by:{}});if(st.by[key]!=null)return Q_AFTER[st.by[key]%Q_AFTER.length];var idx=st.i%Q_AFTER.length;st.by[key]=idx;st.i++;lsSet(LS_Q,st);return Q_AFTER[idx];}
+function quoteHTML(q,title){return '<div class="quote"><div class="qt">'+title+'</div><p>« '+esc(q[0])+' »</p><span>— '+esc(q[1])+'</span></div>';}
+function afterCard(wi,s){var key=WEEKS[wi].key+"_"+s;var q=nextAfterQuote(key);var n=totalDone();var h=quoteHTML(q,"Pour toi");if(MILESTONES[n])h='<div class="mile"><b>'+n+(n===1?"re":"e")+' séance</b><span>'+esc(MILESTONES[n])+'</span></div>'+h;return h;}
+
 /* ===== Le mot du coach (généré après chaque séance) ===== */
 var GROUP={HA:"tes pecs et ton dos",J:"tes jambes",HB:"tes épaules et tes bras",HC:"tes épaules, pecs et bras"};
 var OVERLAP={HA:"Haut B jeudi retravaille le dos, Haut C samedi les pecs, en plus léger.",J:"C'est ta seule séance jambes : le vélo du dimanche les fera tourner en douceur.",HB:"Haut C samedi retravaille les épaules et les bras.",HC:"Lundi, Haut A reprend les pecs ; jeudi, Haut B les épaules et les bras."};
@@ -528,7 +584,7 @@ function sessionRecap(wi,s){
     var ic={up:"↑",down:"↓",same:"="}[ev.cls]||"=";
     rows+='<div class="rc"><span class="tpill t-'+ev.cls+'">'+ic+'</span><div><b>'+esc(e.n)+'</b><div class="muted">'+esc(ev.verdict)+(ev.next?'<br><span style="color:var(--text);font-weight:650">Prochaine fois : '+esc(ev.next)+'</span>':'')+(top?'<br><button class="hardbtn'+(x.hard?' on':'')+'" data-act="hard" data-e="'+e.id+'" data-w="'+wi+'" data-s="'+s+'">'+(x.hard?'✓ Noté : c\'était à la limite':'C\'était à la limite ?')+'</button>':'')+'</div></div></div>';});
   if(!n)return;
-  openModal('<div style="font-family:var(--display);font-weight:700;font-size:22px">Séance enregistrée</div>'+coachHTML(wi,s)+'<div class="muted" style="margin:12px 0 6px;font-weight:700">Exercice par exercice</div>'+rows+'<button class="btn primary" data-act="closeModal" style="margin-top:12px">OK</button>');
+  openModal('<div style="font-family:var(--display);font-weight:700;font-size:22px">Séance enregistrée</div>'+afterCard(wi,s)+coachHTML(wi,s)+'<div class="muted" style="margin:12px 0 6px;font-weight:700">Exercice par exercice</div>'+rows+'<button class="btn primary" data-act="closeModal" style="margin-top:12px">OK</button>');
 }
 
 /* ================= État d'interface ================= */
@@ -603,7 +659,8 @@ function vSeance(){
   var P=PRIO[state.s];
   h+='<div class="prio p-'+P.lvl+'"><span class="plab">'+P.lab+'</span><span>'+P.txt+'</span></div>';
   if(!started())h+=startCard();
-  if(log&&log.done)h+=coachHTML(state.wi,state.s);
+  if(log&&log.done)h+=afterCard(state.wi,state.s)+coachHTML(state.wi,state.s);
+  else if(!(log&&log.skipped))h+=quoteHTML(dayQuote(),"Avant de commencer");
   h+='<div class="note">'+NOTE[w.p]+'</div>';
   S.ex.forEach(function(e,idx){
     var sg=suggestion(state.wi,state.s,e), x=exData(log,e)||{}, n=nSets(e,w.p), reps=x.reps||[];
@@ -1024,7 +1081,7 @@ document.addEventListener("click",function(ev){
   else if(a==="hard"){var hw=+b.getAttribute("data-w"),hs=b.getAttribute("data-s"),he=b.getAttribute("data-e");var hl=ensureLog(WEEKS[hw].key,hs);var hx=hl.ex[he];if(hx){hx.hard=!hx.hard;touchLog(logKey(WEEKS[hw].key,hs));}sessionRecap(hw,hs);render();}
   else if(a==="info"){openInfo(b.getAttribute("data-s"),b.getAttribute("data-e"));}
   else if(a==="skip"){openSkip();}
-  else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);toast(SESS[was].name+" passée");}
+  else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">'+esc(SESS[was].name)+' passée</div><div class="quote" style="margin-top:10px"><p>'+esc(Q_SKIP[Math.floor(Math.random()*Q_SKIP.length)])+'</p><span>— Le coach</span></div><button class="btn primary" data-act="closeModal">OK</button>');}
   else if(a==="unskip"){var w2=WEEKS[state.wi];var l2=ensureLog(w2.key,state.s);l2.skipped=false;touchLog(logKey(w2.key,state.s));render();}
   else if(a==="done"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.done=!l.done;touchLog(logKey(w.key,state.s));var ws=state.wi,ss=state.s;if(l.done){state.s=firstUndone(state.wi);}render();if(l.done)sessionRecap(ws,ss);}
   else if(a==="timer")startTimer(+b.getAttribute("data-sec"),b.getAttribute("data-n"));
