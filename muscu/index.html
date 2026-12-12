@@ -259,6 +259,15 @@ nav.tabs button{font-size:10.5px}
 .mile{background:linear-gradient(135deg,#D2622B,#B04A1C);color:#fff;border-radius:20px;padding:14px 16px;margin:10px 0 0;display:flex;flex-direction:column;gap:4px}
 .mile b{font-family:var(--display);font-size:20px}
 .mile span{font-size:14px;line-height:1.4}
+
+.mdeb{background:var(--card);border-radius:20px;padding:14px 16px;margin-bottom:12px;border:1px solid rgba(46,91,158,.25);box-shadow:var(--shadow)}
+.mdeb .ct{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin-bottom:4px}
+.mdeb .mv{font-family:var(--display);font-weight:700;font-size:20px;margin-bottom:6px}
+.mdeb p{margin:0 0 7px;font-size:14px;line-height:1.45}
+.mdeb p.ma{font-weight:700;margin-bottom:0}
+.ovl{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;aspect-ratio:3/4;background:#000}
+.ovl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ovlBar{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -496,6 +505,51 @@ function suggestion(wi,s,e){
   else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" "+(ev.why||("Vise "+e.hi+" reps sur chaque série."));}
   return res;
 }
+/* ===== Lecture du coach sur les mesures ===== */
+function slope(pts){var n=pts.length;if(n<2)return null;var sx=0,sy=0,sxy=0,sxx=0;pts.forEach(function(p){sx+=p[0];sy+=p[1];sxy+=p[0]*p[1];sxx+=p[0]*p[0];});var d=n*sxx-sx*sx;return d?((n*sxy-sx*sy)/d):null;}
+function measureDebrief(){
+  var wpts=[],tpts=[];
+  WEEKS.forEach(function(w){var m=DATA.meas[w.key];if(!m)return;var a=avgW(m);if(a!=null)wpts.push([w.i,a]);var t=num(m.taille);if(t!=null)tpts.push([w.i,t]);});
+  if(wpts.length<2&&tpts.length<2)return '<div class="mdeb"><div class="ct">Lecture du coach</div><p>Il me faut au moins 2 semaines de pesées pour lire une tendance. Pèse-toi 3 à 4 matins par semaine, à jeun : c\'est tout ce dont j\'ai besoin.</p></div>';
+  var cur=started()?todayWeekIdx():wpts.length?wpts[wpts.length-1][0]:0;
+  var base=WEEKS[cur].base==="R"?"C":WEEKS[cur].base;
+  var W0=wpts.length?wpts[0][1]:65,T0=tpts.length?tpts[0][1]:null;
+  var L=[],verdict="",action="";
+  var rate=null,last=null;
+  if(wpts.length>=2){
+    var recent=wpts.filter(function(p){return p[0]>=wpts[wpts.length-1][0]-3;});if(recent.length<2)recent=wpts.slice(-2);
+    rate=slope(recent);last=wpts[wpts.length-1];
+    var tgt=weightTarget(last[0],W0),diff=last[1]-tgt;
+    var exp=base==="C"?"+0,2":base==="S"?"−0,25":"0";
+    L.push("<b>Poids</b> : "+fmtKg(Math.round(last[1]*10)/10)+" kg en semaine "+(last[0]+1)+", tendance "+fmtSigned(rate,2)+" kg/sem (objectif "+exp+"). La trajectoire prévoit "+fmtKg(Math.round(tgt*10)/10)+" kg : "+(Math.abs(diff)<=0.4?"tu es dans les clous.":diff>0?"tu es "+fmtKg(Math.round(diff*10)/10)+" kg au-dessus.":"tu es "+fmtKg(Math.round(-diff*10)/10)+" kg en dessous."));
+  }
+  var dT=null;
+  if(tpts.length>=2){var t1=tpts[tpts.length-1],t0=tpts[0];dT=t1[1]-t0[1];var tt=waistTarget(t1[0],T0);
+    L.push("<b>Tour de taille</b> : "+fmtKg(t0[1])+" → "+fmtKg(t1[1])+" cm ("+fmtSigned(dT,1)+" cm depuis le début). Objectif à ce stade : ~"+fmtKg(Math.round(tt*10)/10)+" cm.");}
+  else if(tpts.length===1)L.push("<b>Tour de taille</b> : "+fmtKg(tpts[0][1])+" cm noté. Remesure-le dans 2 semaines pour voir l'évolution.");
+  // interprétation croisée
+  if(rate!=null){
+    if(base==="C"){
+      if(rate<0.05){verdict="Tu ne prends pas assez";L.push("Ton poids ne monte pas"+(dT!=null&&dT<=0.5?" et ton tour de taille est stable":"")+" : tu ne manges pas assez pour construire du muscle.");action="Ajoute 150 à 300 kcal par jour : 30 g d'amandes + une banane, ou un 2e shaker au lait.";}
+      else if(rate>0.4&&dT!=null&&dT>1){verdict="Un peu trop vite";L.push("Poids et tour de taille montent vite tous les deux : une partie de la prise est du gras.");action="Retire 150 kcal par jour : supprime le snack d'amandes ou réduis les féculents du soir.";}
+      else if(rate>0.4&&cur<=4){verdict="Rapide, mais normal au début";L.push("Ça monte vite, mais en début de programme c'est surtout de l'eau : la créatine et les glucides remplissent les muscles. Rien à corriger avant 2 semaines de plus.");action="Rien à changer pour l'instant.";}
+      else if(rate>0.4){verdict="Un peu trop vite";L.push("Tu prends plus de 0,4 kg par semaine : au-delà de 0,35, c'est surtout du gras.");action="Retire 150 kcal par jour.";}
+      else{verdict="Sur la bonne trajectoire";L.push(dT!=null&&dT<=1?"Le poids monte doucement et le tour de taille ne bouge presque pas : c'est le scénario idéal, tu construis du muscle sans stocker de gras.":"Le poids monte au bon rythme.");action="Rien à changer : continue comme ça.";}
+    } else if(base==="S"){
+      if(rate>-0.15){verdict="La sèche n'avance pas";L.push("Ton poids baisse trop peu.");action="Retire 150 kcal par jour, ou ajoute 2 000 pas par jour.";}
+      else if(rate<-0.75){verdict="Trop rapide";L.push("Tu perds plus de 0,7 kg par semaine : tu risques de perdre du muscle.");action="Ajoute 150 kcal par jour, en glucides autour des séances.";}
+      else if(dT!=null&&dT>=0){verdict="Le poids baisse, pas encore le ventre";L.push("Le poids descend mais le tour de taille ne suit pas encore : c'est souvent un décalage de 2 à 3 semaines, le ventre part en dernier.");action="Garde le cap, protéines à 145–150 g et tes charges intactes.";}
+      else{verdict="Sèche sur la bonne voie";L.push("Poids et tour de taille baissent ensemble : le gras part, et le muscle reste si tu gardes tes charges.");action="Rien à changer.";}
+    } else {
+      if(Math.abs(rate)<=0.25){verdict="Stable, comme prévu";action="Rien à changer.";}else{verdict="Ça bouge encore";action=rate>0?"Retire 150 kcal par jour.":"Ajoute 150 kcal par jour.";}
+    }
+  }
+  return '<div class="mdeb"><div class="ct">Lecture du coach</div>'+(verdict?'<div class="mv">'+verdict+'</div>':'')+L.map(function(x){return '<p>'+x+'</p>';}).join("")+(action?'<p class="ma">→ '+action+'</p>':'')+'</div>';
+}
+function openOverlay(k1,k2){Promise.all([pget(k1),pget(k2)]).then(function(r){if(!r[0]||!r[1])return;var a=u(r[0].blob),b=u(r[1].blob);
+  openModal('<div style="font-family:var(--display);font-weight:700;font-size:20px">Avant / maintenant</div><div class="muted">Fais glisser pour comparer : semaine '+parseInt(k1.slice(1,3),10)+' à gauche, semaine '+parseInt(k2.slice(1,3),10)+' à droite.</div><div class="ovl"><img src="'+a+'" alt=""><img id="ovlTop" src="'+b+'" alt="" style="clip-path:inset(0 0 0 50%)"><div id="ovlBar" style="left:50%"></div></div><input id="ovlR" type="range" min="0" max="100" value="50" aria-label="Curseur de comparaison" style="width:100%;margin-top:10px"><button class="btn" data-act="closeModal">Fermer</button>');
+  var r2=document.getElementById("ovlR");r2.addEventListener("input",function(){document.getElementById("ovlTop").style.clipPath="inset(0 0 0 "+r2.value+"%)";document.getElementById("ovlBar").style.left=r2.value+"%";});});}
+
 /* ===== Motivation : phrases avant / après séance ===== */
 var Q_BEFORE=[
  ["Au milieu de l'hiver, j'apprenais enfin qu'il y avait en moi un été invincible.","Albert Camus"],
@@ -714,7 +768,7 @@ function vMes(){
   h+='</div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><div class="muted">Moyenne de la semaine</div><div class="big" id="avgOut">'+(avg!=null?fmtKg(avg)+' kg':'—')+'</div></div></div>';
   h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-weight:800">Tour de taille</div><div class="muted">'+(tailleWeek?'À mesurer cette semaine, au nombril, le matin.':'Toutes les 2 semaines (pas cette semaine).')+'</div></div><div class="field" style="width:96px"><label>cm</label><input inputmode="decimal" data-k="taille" value="'+esc(m.taille||"")+'" placeholder="cm" aria-label="Tour de taille en cm"></div></div></div>';
   h+=photoSection(w);
-  h+='<h3>Poids et tour de taille</h3><div class="card"><svg class="chart" id="chart" role="img" aria-label="Poids moyen et tour de taille par semaine, avec les objectifs"></svg><div id="chartLegend" class="legend"></div></div>';
+  h+='<h3>Poids et tour de taille</h3>'+measureDebrief()+'<div class="card"><svg class="chart" id="chart" role="img" aria-label="Poids moyen et tour de taille par semaine, avec les objectifs"></svg><div id="chartLegend" class="legend"></div></div>';
   var rowsT=WEEKS.filter(function(x){var mm=DATA.meas[x.key];return mm&&(avgW(mm)!=null||num(mm.taille)!=null);});
   if(rowsT.length){h+='<h3>Historique</h3><div class="card"><table class="tbl"><thead><tr><th>Semaine</th><th>Poids moy.</th><th>Taille</th></tr></thead><tbody>'+rowsT.slice().reverse().map(function(x){var mm=DATA.meas[x.key];var a=avgW(mm);return '<tr><td>Semaine '+x.n+'</td><td>'+(a!=null?fmtKg(a)+' kg':'—')+'</td><td>'+(num(mm.taille)!=null?esc(mm.taille)+' cm':'—')+'</td></tr>';}).join("")+'</tbody></table></div>';}
   h+='<div class="card"><div style="font-weight:800;margin-bottom:6px">Ajuster par paliers de 150 kcal</div>'+
@@ -884,6 +938,7 @@ function fillPhotos(){
       var h='<div class="cmp"><figure><img src="'+u(r[0].blob)+'" alt=""><figcaption>'+lab(first)+'</figcaption></figure>';
       if(last!==first)h+='<figure><img src="'+u(r[1].blob)+'" alt=""><figcaption>'+lab(last)+'</figcaption></figure>';
       h+='</div>';
+      if(last!==first)h+='<button class="btn" data-act="povl" data-a="'+first+'" data-b="'+last+'">Superposer avant / maintenant</button>';
       if(mine.length>2){h+='<div class="pstrip">'+mine.map(function(k){return '<button data-act="pview" data-k="'+k+'"><span>'+lab(k).replace("Semaine ","S")+'</span></button>';}).join("")+'</div>';}
       box.innerHTML=h;
       mine.forEach(function(k){pget(k).then(function(v){var b=box.querySelector('[data-k="'+k+'"]');if(b&&v)b.style.backgroundImage="url("+u(v.blob)+")";});});
@@ -1053,7 +1108,7 @@ app.addEventListener("focusin",function(ev){
   var box=t.closest(".ex");var kg=box&&box.querySelector('input[data-k="kg"]');
   if(kg&&!kg.value&&kg.placeholder){kg.value=kg.placeholder;kg.dispatchEvent(new Event("input",{bubbles:true}));}
 });
-app.addEventListener("focusout",function(){if(state.tab==="mes")setTimeout(drawChart,50);});
+app.addEventListener("focusout",function(){if(state.tab==="mes")setTimeout(function(){drawChart();var md=document.querySelector(".mdeb");if(md){var t=document.createElement("div");t.innerHTML=measureDebrief();md.replaceWith(t.firstChild);}},50);});
 document.addEventListener("click",function(ev){
   var sl=ev.target.closest(".pslot");if(sl&&sl.getAttribute("data-has")&&!ev.target.matches("input")){ev.preventDefault();viewPhoto(sl.getAttribute("data-pk"));return;}
   var b=ev.target.closest("[data-act],[data-tab]");if(!b)return;
@@ -1070,6 +1125,7 @@ document.addEventListener("click",function(ev){
   else if(a==="shift"){var sd=startDate();if(sd){sd.setDate(sd.getDate()+7);setStart(sd);state.wi=todayWeekIdx();render();toast("Programme décalé d'une semaine");}}
   else if(a==="restart"){openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">Changer le départ</div><div class="muted" style="margin-top:6px">Tes séances déjà notées restent rattachées à leur numéro de semaine.</div><button class="btn primary" data-act="startNow" style="margin-top:14px">Semaine 1 = cette semaine</button><button class="btn" data-act="startNext">Semaine 1 = la semaine prochaine</button><button class="btn" data-act="closeModal">Annuler</button>');}
   else if(a==="cmp"){cmpPose=b.getAttribute("data-p");render();}
+  else if(a==="povl"){openOverlay(b.getAttribute("data-a"),b.getAttribute("data-b"));}
   else if(a==="pview"){viewPhoto(b.getAttribute("data-k"));}
   else if(a==="psave"){savePhoto(b.getAttribute("data-k"));}
   else if(a==="pdel"){pdel(b.getAttribute("data-k")).then(function(){closeModal();render();toast("Photo supprimée");});}
