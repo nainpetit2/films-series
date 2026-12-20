@@ -489,8 +489,8 @@ function openSheet(){$("#scrim").classList.add("on");$("#sheet").classList.add("
 function closeSheet(){if(openId)flush(openId);openId=null;mode=null;confirmDel=false;$("#scrim").classList.remove("on");$("#sheet").classList.remove("on");setTimeout(()=>{if(!mode){setBackdrop(null);$("#sheetBody").dataset.bd=""}},300)}
 $("#scrim").onclick=closeSheet; $("#close").onclick=closeSheet;
 (()=>{const sh=$("#sheet");let y0=null,dy=0,drag=false;
-  sh.addEventListener("touchstart",e=>{if(sh.scrollTop>2||e.touches.length>1){y0=null;return}y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
-  sh.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>8&&sh.scrollTop<=0){drag=true;sh.style.transition="none";sh.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}},{passive:false});
+  sh.addEventListener("touchstart",e=>{if(sh.scrollTop>2||e.touches.length>1||e.target.closest("input,textarea,select,.res,.ri")||e.touches[0].clientY-sh.getBoundingClientRect().top>140){y0=null;return}y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
+  sh.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>16&&sh.scrollTop<=0){drag=true;sh.style.transition="none";sh.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}},{passive:false});
   sh.addEventListener("touchend",()=>{if(y0==null)return;sh.style.transition="";sh.style.transform="";if(drag&&dy>110)closeSheet();y0=null;drag=false});
 })();
 
@@ -509,9 +509,10 @@ function openAdd(){
 async function doSearch(q){
   const box=$("#sres"); if(!box) return;
   q=q.trim(); if(q.length<2){box.innerHTML="";return}
-  box.innerHTML=`<div class="mini">Recherche…</div>`;
+  if(!box.querySelector(".ri")) box.innerHTML=`<div class="mini">Recherche…</div>`; else box.style.opacity=.55;
   try{
     const d=await tm("/search/multi",{query:q,include_adult:"false"});
+    box.style.opacity="";
     if(mode!=="add"||$("#sq").value.trim()!==q) return;
     const res=(d.results||[]).filter(r=>r.media_type==="movie"||r.media_type==="tv").slice(0,12);
     if(!res.length){box.innerHTML=`<div class="mini">Aucun résultat.</div>`;return}
