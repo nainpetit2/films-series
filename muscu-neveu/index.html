@@ -310,19 +310,19 @@ var SESS={
   {id:"C1",n:"Face pull à la poulie",s:3,lo:12,hi:15,kg:15,t:"mach",rest:45},
   {id:"C2",n:"Extension triceps à la poulie",s:3,lo:10,hi:12,kg:15,t:"mach",rest:45},
   {id:"D",n:"Curl marteau",pair:1,s:2,lo:10,hi:12,kg:8,t:"db",rest:45}]},
- HC:{name:"Bas B",short:"Ven",focus:"Ischios · fessiers · abdos",ex:[
+ HC:{name:"Bas B + bras",short:"Ven",focus:"Ischios · fessiers · bras · abdos",ex:[
   {id:"1",n:"Soulevé de terre roumain haltères",pair:1,s:3,lo:10,hi:12,kg:14,t:"db",rest:90},
   {id:"2",n:"Fentes marchées haltères",pair:1,s:3,lo:10,hi:12,kg:8,t:"db",rest:75,note:"reps par jambe"},
-  {id:"3",n:"Leg extension (machine)",s:3,lo:12,hi:15,kg:25,t:"mach",rest:60},
-  {id:"4",n:"Hip thrust barre (ou machine)",s:3,lo:10,hi:12,kg:30,t:"bar",rest:75},
-  {id:"5",n:"Mollets assis (machine)",s:3,lo:12,hi:15,kg:20,t:"mach",rest:45},
+  {id:"3",n:"Hip thrust barre (ou machine)",s:3,lo:10,hi:12,kg:30,t:"bar",rest:75},
+  {id:"4",n:"Curl barre EZ",s:3,lo:10,hi:12,kg:15,t:"bar",rest:60},
+  {id:"5",n:"Barre au front (barre EZ)",s:3,lo:10,hi:12,kg:15,t:"bar",rest:60},
   {id:"6",n:"Crunch à la poulie haute",s:3,lo:10,hi:15,kg:20,t:"mach",rest:45}]}
 };
 var PRIO={
  HA:{lvl:"ess",lab:"Essentielle",txt:"Développé couché et tirage : la base du haut du corps."},
  J:{lvl:"ess",lab:"Essentielle",txt:"Le squat construit tout le bas du corps : c'est un exercice clé."},
  HB:{lvl:"imp",lab:"Prioritaire",txt:"Épaules, dos et bras : c'est ce qui donne le look athlétique."},
- HC:{lvl:"opt",lab:"Peut sauter",txt:"La séance à sauter si tu n'en fais que 3 : ta course entretient déjà tes jambes. Mais pas 2 semaines de suite."}
+ HC:{lvl:"opt",lab:"Peut sauter",txt:"La séance à sauter si tu n'en fais que 3 : ta course entretient tes jambes et tes bras travaillent déjà en Haut A et B. Mais pas 2 semaines de suite."}
 };
 var PH={R:{n:"Reprise",c:"R"},C:{n:"Construction",c:"C"},D:{n:"Deload",c:"D"},S:{n:"Sèche",c:"S"},F:{n:"Finition",c:"F"}};
 var PCODES="RCCCCDCCCCCDCCCCCDCCCCCDCCCCCDCC".split("");
@@ -568,7 +568,7 @@ function quoteHTML(q,title){return '<div class="quote"><div class="qt">'+title+'
 function afterCard(wi,s){var key=WEEKS[wi].key+"_"+s;var q=nextAfterQuote(key);var n=totalDone();var h=quoteHTML(q,"Pour toi");if(MILESTONES[n])h='<div class="mile"><b>'+n+(n===1?"re":"e")+' séance</b><span>'+esc(MILESTONES[n])+'</span></div>'+h;return h;}
 
 /* ===== Le mot du coach (généré après chaque séance) ===== */
-var GROUP={HA:"tes pecs et ton dos",J:"tes jambes",HB:"tes épaules et tes bras",HC:"l'arrière de tes jambes et tes abdos"};
+var GROUP={HA:"tes pecs et ton dos",J:"tes jambes",HB:"tes épaules et tes bras",HC:"l'arrière de tes jambes et tes bras"};
 var OVERLAP={HA:"Haut B jeudi retravaille le dos et les épaules.",J:"Bas B vendredi travaille l'arrière des jambes : à elles deux, tes jambes sont complètes.",HB:"Lundi, Haut A reprend les pecs et le dos, plus lourd.",HC:"Ta course du week-end fera tourner les jambes en douceur : garde-la facile."};
 function coachHTML(wi,s){
   var w=WEEKS[wi],log=getLog(w.key,s);if(!log)return "";
@@ -844,9 +844,9 @@ var INFO={
 "HB:D":{m:["Biceps (épaisseur du bras)","Avant-bras"],s:["Debout, un haltère dans chaque main, paumes face à face (comme un marteau).","Monte les haltères, coudes fixes.","Redescends lentement."],e:"Balancer les coudes vers l'avant."},
 "HC:1":{m:["Ischios (arrière des cuisses)","Fessiers","Bas du dos"],s:["Debout, un haltère dans chaque main, genoux légèrement fléchis.","Pousse les fesses en arrière, les haltères glissent le long des jambes, dos bien plat.","Descends jusqu'à sentir l'étirement derrière les cuisses (environ mi-tibia), puis remonte en serrant les fessiers."],e:"Arrondir le dos : si ça arrive, descends moins bas ou prends plus léger."},
 "HC:2":{m:["Quadriceps","Fessiers"],s:["Un haltère dans chaque main, fais un grand pas en avant.","Descends jusqu'à ce que le genou arrière frôle le sol, buste droit.","Pousse sur le pied avant et enchaîne avec l'autre jambe."],e:"Faire des pas trop courts : le genou avant part loin devant."},
-"HC:3":{m:["Quadriceps (avant des cuisses)"],s:["Assis, dos contre le dossier, chevilles sous le boudin.","Tends les jambes et serre les cuisses 1 seconde en haut.","Redescends lentement, en 2 à 3 secondes."],e:"Donner un coup de jambe avec élan."},
-"HC:4":{m:["Fessiers","Ischios"],s:["Haut du dos appuyé contre un banc, barre (avec un coussin) sur les hanches, pieds à plat.","Pousse les hanches vers le haut jusqu'à ce que le corps soit droit des épaules aux genoux.","Serre les fessiers 1 seconde en haut, puis redescends."],e:"Se cambrer en haut au lieu de serrer les fessiers."},
-"HC:5":{m:["Mollets (partie profonde)"],s:["Assis, genoux sous le boudin, avant des pieds sur la marche.","Monte les talons le plus haut possible et tiens 1 seconde.","Redescends lentement jusqu'à bien étirer."],e:"Faire des petits rebonds."},
+"HC:3":{m:["Fessiers","Ischios"],s:["Haut du dos appuyé contre un banc, barre (avec un coussin) sur les hanches, pieds à plat.","Pousse les hanches vers le haut jusqu'à ce que le corps soit droit des épaules aux genoux.","Serre les fessiers 1 seconde en haut, puis redescends."],e:"Se cambrer en haut au lieu de serrer les fessiers."},
+"HC:4":{m:["Biceps"],s:["Debout, barre EZ en main, paumes vers le haut, coudes collés au corps.","Monte la barre sans avancer les coudes.","Redescends lentement, en 2 à 3 secondes, jusqu'à bras presque tendus."],e:"Balancer le buste ou donner un coup de reins."},
+"HC:5":{m:["Triceps"],s:["Allongé sur le banc, barre EZ tenue bras tendus au-dessus de la poitrine.","Plie seulement les coudes pour descendre la barre vers le front, lentement.","Coudes fixes et pointés vers le plafond, remonte en tendant les bras. Prends léger au début."],e:"Écarter les coudes ou bouger les bras depuis les épaules."},
 "HC:6":{m:["Abdominaux (la « tablette »)"],s:["À genoux face à la poulie haute, corde tenue près de la tête.","Enroule le buste vers le sol en rapprochant les coudes des cuisses : ce sont les abdos qui travaillent, pas les bras.","Remonte lentement sans relâcher complètement."],e:"S'asseoir sur les talons et tirer avec les bras."}
 };
 function openInfo(s,id){
