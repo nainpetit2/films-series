@@ -352,6 +352,9 @@ function lsGet(k,def){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d
 function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
 var DATA=lsGet(LS_KEY,{logs:{},meas:{}});
 if(!DATA.logs)DATA.logs={}; if(!DATA.meas)DATA.meas={}; if(!DATA.cfg)DATA.cfg={start:null,updatedAt:0};
+/* Finition anticipée : à partir de la semaine finFrom, les semaines de sèche deviennent finition */
+function applyFin(){var f=DATA.cfg&&DATA.cfg.finFrom;WEEKS.forEach(function(w,i){var p=PCODES[i],b=(p==="D"?(i<14?"C":"S"):p);if(f!=null&&i>=f&&b==="S"){p="F";b="F";}w.p=p;w.base=b;});}
+applyFin();
 var DIRTY=lsGet(LS_DIRTY,{});
 var UI=lsGet(LS_UI,{});
 var storageOK=(function(){try{localStorage.setItem("__t","1");localStorage.removeItem("__t");return true;}catch(e){return false;}})();
@@ -415,7 +418,7 @@ function pull(){
   if(!REM)return Promise.resolve();
   return withTimeout(REM.list(),15000).then(function(r){
     var changed=false;
-    r.cfg.forEach(function(doc){var v=doc.v;if(!v||doc.id!=="main")return;if((v.updatedAt||0)>(DATA.cfg.updatedAt||0)){DATA.cfg={start:v.start||null,updatedAt:v.updatedAt};delete DIRTY["cfg/main"];changed=true;}});
+    r.cfg.forEach(function(doc){var v=doc.v;if(!v||doc.id!=="main")return;if((v.updatedAt||0)>(DATA.cfg.updatedAt||0)){DATA.cfg={start:v.start||null,finFrom:v.finFrom==null?null:v.finFrom,updatedAt:v.updatedAt};applyFin();delete DIRTY["cfg/main"];changed=true;}});
     if((DATA.cfg.updatedAt||0)>0&&!r.cfg.some(function(d){return d.id==="main"&&((d.v||{}).updatedAt||0)>=DATA.cfg.updatedAt;}))DIRTY["cfg/main"]=1;
     ["logs","meas"].forEach(function(col){r[col].forEach(function(doc){var v=doc.v;if(!v)return;var loc=DATA[col][doc.id];
       if(!loc||(v.updatedAt||0)>(loc.updatedAt||0)){DATA[col][doc.id]=JSON.parse(JSON.stringify(v));delete DIRTY[col+"/"+doc.id];changed=true;}});
@@ -646,7 +649,7 @@ function sessionRecap(wi,s){
 function startDate(){var st=DATA.cfg&&DATA.cfg.start;if(!st)return null;var p=st.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
 function started(){var d=startDate();if(!d)return false;var t=new Date();t.setHours(12,0,0,0);return t>=d;}
 function mondayOf(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());var wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x;}
-function setStart(d){DATA.cfg={start:d?ymd(d):null,updatedAt:Date.now()};DIRTY["cfg/main"]=1;scheduleSave();}
+function setStart(d){DATA.cfg={start:d?ymd(d):null,finFrom:DATA.cfg&&DATA.cfg.finFrom!=null?DATA.cfg.finFrom:null,updatedAt:Date.now()};DIRTY["cfg/main"]=1;scheduleSave();}
 function todayWeekIdx(){var d=startDate();if(!d)return 0;var t=new Date();t.setHours(12,0,0,0);var i=Math.floor((t-d)/(7*864e5));return Math.max(0,Math.min(WEEKS.length-1,i));}
 function defaultSess(){var d=new Date().getDay();return {1:"HA",2:"J",3:"HB",4:"HB",5:"HC",6:"HC",0:"HC"}[d];}
 function firstUndone(wi){var wk=WEEKS[wi].key;for(var i=0;i<SESS_ORDER.length;i++){var l=getLog(wk,SESS_ORDER[i]);if(!(l&&(l.done||l.skipped)))return SESS_ORDER[i];}return SESS_ORDER[SESS_ORDER.length-1];}
@@ -843,7 +846,10 @@ function vInfo(){
   h+='<button class="btn" data-act="import">Importer une sauvegarde</button></div>';
   h+='<h3>Démarrage</h3><div class="card">';
   if(!startDate())h+='<div class="muted">Programme pas encore démarré.</div><button class="btn primary" data-act="startNow">Je commence cette semaine</button><button class="btn" data-act="startNext">La semaine prochaine</button>';
-  else{h+='<div class="muted">'+(started()?'Tu es en <b style="color:var(--text)">semaine '+(todayWeekIdx()+1)+'</b> sur 32.':'Départ prévu la semaine prochaine.')+' Une semaine sans entraînement (vacances, malade) ? Décale le programme : tu reprendras là où tu t\'es arrêté.</div><button class="btn" data-act="shift">Décaler d\'une semaine</button><button class="btn" data-act="restart">Changer la semaine de départ</button>';}
+  else{h+='<div class="muted">'+(started()?'Tu es en <b style="color:var(--text)">semaine '+(todayWeekIdx()+1)+'</b> sur 32.':'Départ prévu la semaine prochaine.')+' Une semaine sans entraînement (vacances, malade) ? Décale le programme : tu reprendras là où tu t\'es arrêté.</div><button class="btn" data-act="shift">Décaler d\'une semaine</button><button class="btn" data-act="restart">Changer la semaine de départ</button>';
+    var ci=todayWeekIdx();
+    if(DATA.cfg.finFrom!=null)h+='<div class="muted" style="margin-top:12px">Finition anticipée depuis la <b style="color:var(--text)">semaine '+(DATA.cfg.finFrom+1)+'</b> : calories au maintien, on consolide.</div><button class="btn" data-act="finCancel">Annuler : reprendre la sèche</button>';
+    else if(started()&&WEEKS[ci].base==="S")h+='<div class="muted" style="margin-top:12px">Abdos nets et tour de taille à environ −4 cm du départ ? Tu peux arrêter la sèche plus tôt et passer en finition.</div><button class="btn" data-act="finNow">Passer en finition dès cette semaine</button>';}
   h+='</div>';
   return h;
 }
@@ -1023,7 +1029,10 @@ function analyse(k){
     if(base==="C"&&dt>=2){R.bad.push("Tour de taille +"+fmtKg(dt)+" cm : tu stockes trop.");if(!R.change.some(function(c){return /Retire/.test(c);}))R.change.push("Retire 150 kcal par jour.");}
     else if(base==="S"&&dt<0)R.good.push("Tour de taille "+fmtSigned(dt,1)+" cm : le gras part du ventre.");
     else if(base==="C"&&dt<=1)R.good.push("Tour de taille stable ("+fmtSigned(dt,1)+" cm)"+(rate!=null&&rate>0.05?" malgré la prise de poids : bon signe.":"."));
-  } else if(!tNow){R.next.push("Pense à mesurer ton tour de taille (au nombril, le matin) : c'est le meilleur repère pour les abdos.");}
+  }
+  if(base==="S"&&tNow&&DATA.cfg.finFrom==null){var tFirst=null;for(var q=0;q<WEEKS.length;q++){var mq=DATA.meas[WEEKS[q].key];if(mq&&num(mq.taille)!=null){tFirst=num(mq.taille);break;}}
+    if(tFirst!=null&&tNow.v<=tFirst-4)R.next.push("Tour de taille à "+fmtSigned(tNow.v-tFirst,1)+" cm depuis le départ : l'objectif de la sèche est atteint. Si tes abdos sont nets, tu peux passer en finition dès maintenant (Infos → Démarrage).");}
+  if(!tNow){R.next.push("Pense à mesurer ton tour de taille (au nombril, le matin) : c'est le meilleur repère pour les abdos.");}
   // charges
   var up=[],down=[],stuck=[],notUp=[],light=[],heavy=0,setsTot=0;
   KEYLIFTS.forEach(function(L){
@@ -1129,6 +1138,8 @@ document.addEventListener("click",function(ev){
   else if(a==="go"){state.wi=+b.getAttribute("data-w");state.s=b.getAttribute("data-s");state.tab="seance";saveUI();render();window.scrollTo(0,0);}
   else if(a==="startNow"){closeModal();setStart(mondayOf(new Date()));state.wi=0;state.s=firstUndone(0);userMoved=false;render();toast("C'est parti : semaine 1");}
   else if(a==="startNext"){closeModal();var nd=mondayOf(new Date());nd.setDate(nd.getDate()+7);setStart(nd);render();toast("Départ la semaine prochaine");}
+  else if(a==="finNow"){DATA.cfg.finFrom=todayWeekIdx();DATA.cfg.updatedAt=Date.now();DIRTY["cfg/main"]=1;applyFin();scheduleSave();render();toast("Finition à partir de la semaine "+(DATA.cfg.finFrom+1));}
+  else if(a==="finCancel"){DATA.cfg.finFrom=null;DATA.cfg.updatedAt=Date.now();DIRTY["cfg/main"]=1;applyFin();scheduleSave();render();toast("Sèche reprise");}
   else if(a==="shift"){var sd=startDate();if(sd){sd.setDate(sd.getDate()+7);setStart(sd);state.wi=todayWeekIdx();render();toast("Programme décalé d'une semaine");}}
   else if(a==="restart"){openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">Changer le départ</div><div class="muted" style="margin-top:6px">Tes séances déjà notées restent rattachées à leur numéro de semaine.</div><button class="btn primary" data-act="startNow" style="margin-top:14px">Semaine 1 = cette semaine</button><button class="btn" data-act="startNext">Semaine 1 = la semaine prochaine</button><button class="btn" data-act="closeModal">Annuler</button>');}
   else if(a==="cmp"){cmpPose=b.getAttribute("data-p");render();}
