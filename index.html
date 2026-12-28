@@ -512,6 +512,30 @@ input,select,textarea,.in{font-size:16px!important}
 .ri .tag{padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)!important}
 .ri .tag.tv{background:rgba(124,77,255,.15);color:#7C4DFF!important}
 html[data-theme=dark] .ri .tag.tv{color:#B39DFF!important}
+
+/* ajout : feuille plein écran, champ toujours visible, aperçu avant ajout */
+:root{--sat:env(safe-area-inset-top)}
+.sheet.full{top:calc(env(safe-area-inset-top) + 8px);bottom:auto;max-height:none;height:calc(100dvh - env(safe-area-inset-top) - 8px);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.addhead{position:sticky;top:0;z-index:3;background:var(--sheet,var(--bg));padding:2px 0 10px;margin:0 -2px}
+.addhead h2{margin:4px 50px 10px 0}
+.sqwrap{position:relative;display:flex;align-items:center}
+.sqwrap>svg{position:absolute;left:14px;color:var(--muted);pointer-events:none}
+.sqwrap .in{padding:14px 44px 14px 42px;border-radius:14px;border-width:2px;border-color:var(--accent);-webkit-appearance:none;appearance:none}
+.sqwrap .in::-webkit-search-cancel-button{display:none}
+.sqx{position:absolute;right:8px;width:32px;height:32px;border-radius:50%;border:0;background:var(--card2);color:var(--muted);font-size:13px}
+#sq{position:static}
+.inlist{font-size:12px;font-weight:700;color:var(--ok);margin-top:3px}
+.ri.has{opacity:1}
+.prevtop{position:sticky;top:0;z-index:3;padding:4px 0 6px}
+.btn.back{width:auto;padding:9px 14px;border-radius:999px;font-size:14px}
+.ptag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);margin-bottom:6px}
+.ptag.tv{background:rgba(124,77,255,.16);color:#7C4DFF}
+html[data-theme=dark] .ptag.tv{color:#B39DFF}
+.addbar{position:sticky;bottom:0;z-index:3;margin:18px -18px 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,var(--sheet,var(--bg)) 30%)}
+.added{font-weight:800;color:var(--ok);text-align:center;margin-bottom:10px;font-size:15px}
+.sqwrap>svg{z-index:2}
+.addbar .btn{white-space:nowrap;font-size:14.5px;padding:13px 8px}
+.addbar .btn.red{flex:1.6}
 </style>
 </head>
 <body>
@@ -551,7 +575,7 @@ html[data-theme=dark] .ri .tag.tv{color:#B39DFF!important}
 <div class="gate hidden" id="gate"><div class="box" id="gateBox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="config.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

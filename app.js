@@ -486,7 +486,7 @@ function setBackdrop(it){
   else {b.className="backdrop";b.innerHTML=it?`<div style="background:${hashCol(it.title)}"></div>`:"";sh.classList.remove("hasbd")}
 }
 function openSheet(){$("#scrim").classList.add("on");$("#sheet").classList.add("on");$("#sheet").scrollTop=0}
-function closeSheet(){if(openId)flush(openId);openId=null;mode=null;confirmDel=false;$("#scrim").classList.remove("on");$("#sheet").classList.remove("on");setTimeout(()=>{if(!mode){setBackdrop(null);$("#sheetBody").dataset.bd=""}},300)}
+function closeSheet(){setFull(false);if(openId)flush(openId);openId=null;mode=null;confirmDel=false;$("#scrim").classList.remove("on");$("#sheet").classList.remove("on");setTimeout(()=>{if(!mode){setBackdrop(null);$("#sheetBody").dataset.bd=""}},300)}
 $("#scrim").onclick=closeSheet; $("#close").onclick=closeSheet;
 (()=>{const sh=$("#sheet");let y0=null,dy=0,drag=false;
   sh.addEventListener("touchstart",e=>{if(sh.scrollTop>2||e.touches.length>1||e.target.closest("input,textarea,select,.res,.ri")||e.touches[0].clientY-sh.getBoundingClientRect().top>140){y0=null;return}y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
@@ -496,14 +496,29 @@ $("#scrim").onclick=closeSheet; $("#close").onclick=closeSheet;
 
 /* ---- add (search) ---- */
 let searchCtl=null, searchT=null;
-function openAdd(){
-  $("#sheetBody")._h=null; mode="add"; openId=null; setBackdrop(null);
-  $("#sheetBody").innerHTML=`<h2>Ajouter</h2>
-  <input class="in" id="sq" placeholder="Titre d'un film ou d'une série…" autocomplete="off" enterkeyhint="search">
+let lastQuery="", prevData=null, _sat=null;
+function satPx(){if(_sat==null){const d=document.createElement("div");d.style.cssText="position:fixed;top:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden";document.body.appendChild(d);_sat=parseFloat(getComputedStyle(d).paddingTop)||0;d.remove()}return _sat}
+function fitSheetToKeyboard(){
+  const sh=$("#sheet"); if(!sh.classList.contains("full")){sh.style.height="";sh.style.transform="";return}
+  const vv=window.visualViewport; if(!vv) return;
+  const top=8+satPx();
+  sh.style.height=Math.max(260,vv.height-top)+"px"; sh.style.top=(vv.offsetTop+top)+"px";
+}
+if(window.visualViewport){visualViewport.addEventListener("resize",fitSheetToKeyboard);visualViewport.addEventListener("scroll",fitSheetToKeyboard)}
+function setFull(on){const sh=$("#sheet");sh.classList.toggle("full",!!on);if(!on){sh.style.height="";sh.style.top=""}fitSheetToKeyboard()}
+function openAdd(keep){
+  $("#sheetBody")._h=null; mode="add"; openId=null; setBackdrop(null); $("#sheetBody").dataset.bd="";
+  $("#sheetBody").innerHTML=`<div class="addhead"><h2>Ajouter</h2>
+  <div class="sqwrap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input class="in" id="sq" type="search" placeholder="Titre d'un film ou d'une série…" autocomplete="off" autocorrect="off" enterkeyhint="search" value="${esc(keep?lastQuery:"")}"><button class="sqx" id="sqx" aria-label="Effacer">✕</button></div></div>
   <div class="res" id="sres"></div>`;
   const inp=$("#sq");
-  inp.oninput=()=>{clearTimeout(searchT);searchT=setTimeout(()=>doSearch(inp.value),350)};
-  openSheet(); setTimeout(()=>inp.focus(),250);
+  inp.oninput=()=>{lastQuery=inp.value;$("#sqx").style.visibility=inp.value?"visible":"hidden";clearTimeout(searchT);searchT=setTimeout(()=>doSearch(inp.value),350)};
+  inp.onkeydown=e=>{if(e.key==="Enter"){inp.blur()}};
+  $("#sqx").style.visibility=inp.value?"visible":"hidden";
+  $("#sqx").onclick=()=>{inp.value="";lastQuery="";$("#sres").innerHTML="";$("#sqx").style.visibility="hidden";inp.focus()};
+  setFull(true); openSheet();
+  if(keep&&lastQuery) doSearch(lastQuery); else setTimeout(()=>inp.focus(),250);
   if(!prefs.tmdb) $("#sres").innerHTML=`<div class="ai">Ajoute d'abord ta clé TMDB dans les réglages (roue crantée).</div>`;
 }
 async function doSearch(q){
@@ -516,28 +531,63 @@ async function doSearch(q){
     if(mode!=="add"||$("#sq").value.trim()!==q) return;
     const res=(d.results||[]).filter(r=>r.media_type==="movie"||r.media_type==="tv").slice(0,12);
     if(!res.length){box.innerHTML=`<div class="mini">Aucun résultat.</div>`;return}
-    box.innerHTML=res.map(r=>{
+    box.innerHTML=`<div class="mini" style="margin:2px 2px 4px">Touche un titre pour voir sa fiche avant de l'ajouter.</div>`+res.map(r=>{
       const tv=r.media_type==="tv", t=tv?r.name:r.title, ot=tv?r.original_name:r.original_title, y=(tv?r.first_air_date:r.release_date||"").slice(0,4);
       const has=items.some(i=>i.tmdbId===r.id&&i.mediaType===r.media_type);
-      return `<button class="ri ${has?"has":""}" data-mt="${r.media_type}" data-tid="${r.id}">${r.poster_path?`<img src="${IMG}w92${esc(r.poster_path)}" alt="">`:`<div class="noimg"></div>`}<div style="min-width:0"><div class="t">${esc(t)}</div><div class="y">${[y,ot&&ot!==t?esc(ot):""].filter(Boolean).join(" · ")}${has?" · déjà dans ta liste":""}</div></div><span class="tag ${tv?"tv":""}">${tv?"Série":"Film"}</span></button>`}).join("")
+      return `<button class="ri ${has?"has":""}" data-mt="${r.media_type}" data-tid="${r.id}">${r.poster_path?`<img src="${IMG}w92${esc(r.poster_path)}" alt="">`:`<div class="noimg"></div>`}<div style="min-width:0"><div class="t">${esc(t)}</div><div class="y">${[y,ot&&ot!==t?esc(ot):""].filter(Boolean).join(" · ")}</div>${has?`<div class="inlist">✓ Déjà dans ta liste</div>`:""}</div><span class="tag ${tv?"tv":""}">${tv?"Série":"Film"}</span></button>`}).join("")
       +`<button class="btn sec" id="manualAdd" style="margin-top:6px">Introuvable ? Ajouter « ${esc(q)} » à la main</button>`;
-    box.querySelectorAll(".ri").forEach(b=>b.onclick=()=>addFromTmdb(b.dataset.mt,+b.dataset.tid,b));
+    box.querySelectorAll(".ri").forEach(b=>b.onclick=()=>{$("#sq").blur();previewTmdb(b.dataset.mt,+b.dataset.tid)});
     $("#manualAdd").onclick=()=>addManual(q);
   }catch(e){box.innerHTML=`<div class="ai">${esc(tmErr(e))}</div>`}
 }
-async function addFromTmdb(mt,tid,btn){
-  const ex=items.find(i=>i.tmdbId===tid&&i.mediaType===mt); if(ex){openDetail(ex.id);return}
-  btn.disabled=true; btn.style.opacity=.6;
+async function previewTmdb(mt,tid){
+  mode="preview"; prevData=null; setFull(true);
+  const body=$("#sheetBody"); body._h=null;
+  body.innerHTML=`<div class="prevtop"><button class="btn sec back" id="pvBack">‹ Résultats</button></div><div class="sugwait"><span class="sp2"></span>Chargement de la fiche…</div>`;
+  $("#pvBack").onclick=()=>openAdd(true);
+  $("#sheet").scrollTop=0;
   try{
-    const d=await fetchDetails(mt,tid);
-    const om=await fetchOmdb(d.imdbId);
-    const now=Date.now();
-    const data={...d,...om,status:"avoir",createdAt:now,updatedAt:now,platform:PICK.includes(d.autoPlatform)?d.autoPlatform:""};
-    if(d.tmdbSeasons){data.seasons=d.tmdbSeasons.map(s=>({...s,w:[]}))} delete data.tmdbSeasons;
-    const it=await createItem(data);
-    tab=it.type; filter="avoir"; plat=""; syncTabs(); render();
-    openDetail(it.id); toast(`${it.title} ajouté`);
-  }catch(e){btn.disabled=false;btn.style.opacity=1;toast(["notoken","badtoken","http"].includes(e?.code)?tmErr(e):"Ajout impossible : "+(e?.message||"erreur"))}
+    const d=await fetchDetails(mt,tid); if(mode!=="preview") return;
+    prevData=d; renderPreview();
+  }catch(e){ if(mode==="preview") body.innerHTML=`<div class="prevtop"><button class="btn sec back" id="pvBack">‹ Résultats</button></div><div class="ai">${esc(tmErr(e))}</div>`; const b=$("#pvBack"); if(b) b.onclick=()=>openAdd(true); }
+}
+function renderPreview(added){
+  const d=prevData; if(!d) return;
+  const ex=items.find(i=>i.tmdbId===d.tmdbId&&i.mediaType===d.mediaType);
+  const isS=d.type==="serie", body=$("#sheetBody");
+  body.dataset.bd=""; setBackdrop(d);
+  const nS=d.tmdbSeasons?.length, nE=(d.tmdbSeasons||[]).reduce((a,x)=>a+x.eps,0);
+  body.innerHTML=`<div class="prevtop"><button class="btn sec back" id="pvBack">‹ Résultats</button></div>
+  <div class="hero"><div class="poster">${posterHTML(d)}</div><div class="info">
+    <span class="ptag ${isS?"tv":""}">${isS?"Série":"Film"}</span>
+    <div class="tt">${esc(d.title)}</div>
+    <div class="ot">${[d.originalTitle&&d.originalTitle!==d.title?esc(d.originalTitle):"",d.year,d.runtime?`${Math.floor(d.runtime/60)}h${String(d.runtime%60).padStart(2,"0")}`:"",isS&&nS?`${nS} saison${nS>1?"s":""} · ${nE} ép.`:""].filter(Boolean).join(" · ")}</div>
+    ${d.director?`<div class="ot">${isS?"Créée par":"De"} ${esc(d.director)}</div>`:""}
+    ${d.genres?.length?`<div class="ot">${esc(d.genres.join(", "))}</div>`:""}
+  </div></div>
+  ${d.synopsis?`<div class="syn">${esc(d.synopsis)}</div>`:""}
+  <div class="nrow" style="margin-top:14px">
+    ${d.tmdbVote!=null?`<div class="nb"><small><i class="dotT"></i>TMDB</small><b>${fmt(d.tmdbVote)}</b><span>/10</span></div>`:""}
+    <div class="nb"><small>Plateforme</small><b style="font-size:15px">${esc(PICK.includes(d.autoPlatform)?d.autoPlatform:(d.autoPlatform||"Non trouvée"))}</b></div>
+  </div>
+  <div class="addbar">${added||ex?`<div class="added">✓ ${added?"Ajouté à ta liste":"Déjà dans ta liste"}${ex?` · ${esc(STLABEL[statusOf(ex)]||"")}`:""}</div>
+    <div class="row"><button class="btn sec" id="pvMore">+ Ajouter un autre titre</button><button class="btn" id="pvOpen">Voir la fiche</button></div>`
+   :`<div class="row"><button class="btn sec" id="pvBack2">Annuler</button><button class="btn red" id="pvAdd">+ Ajouter à ma liste</button></div>`}</div>`;
+  $("#pvBack").onclick=()=>openAdd(true);
+  const b2=$("#pvBack2"); if(b2) b2.onclick=()=>openAdd(true);
+  const mo=$("#pvMore"); if(mo) mo.onclick=()=>{lastQuery="";openAdd(false)};
+  const op=$("#pvOpen"); if(op) op.onclick=()=>{const it=items.find(i=>i.tmdbId===d.tmdbId&&i.mediaType===d.mediaType);if(it){setFull(false);openDetail(it.id)}};
+  const ad=$("#pvAdd"); if(ad) ad.onclick=async()=>{
+    ad.disabled=true; ad.textContent="Ajout…";
+    try{
+      const om=await fetchOmdb(d.imdbId), now=Date.now();
+      const data={...d,...om,status:"avoir",createdAt:now,updatedAt:now,platform:PICK.includes(d.autoPlatform)?d.autoPlatform:""};
+      if(d.tmdbSeasons){data.seasons=d.tmdbSeasons.map(x=>({...x,w:[]}))} delete data.tmdbSeasons;
+      const it=await createItem(data);
+      tab=it.type; filter="avoir"; plat=""; syncTabs(); render();
+      renderPreview(true);
+    }catch(e){ad.disabled=false;ad.textContent="+ Ajouter à ma liste";toast(["notoken","badtoken","http"].includes(e?.code)?tmErr(e):"Ajout impossible : "+(e?.message||"erreur"))}
+  };
 }
 async function addManual(title){
   const now=Date.now(), type=tab;
@@ -546,7 +596,7 @@ async function addManual(title){
 }
 
 /* ---- detail ---- */
-function openDetail(id){$("#sheetBody")._h=null;openId=id;mode="detail";confirmDel=false;$("#sheetBody").dataset.bd="";renderDetail();openSheet();
+function openDetail(id){setFull(false);$("#sheetBody")._h=null;openId=id;mode="detail";confirmDel=false;$("#sheetBody").dataset.bd="";renderDetail();openSheet();
   const it=getItem(id); if(it&&it.tmdbId&&(!it.providersDate||Date.now()-it.providersDate>3*864e5)) refreshItem(id,false);
 }
 const STAR='<path d="M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" stroke-linejoin="round"/>';
@@ -689,7 +739,7 @@ async function swapSearch(id){
 }
 /* ---- settings ---- */
 function openSettings(){
-  $("#sheetBody")._h=null; mode="settings"; openId=null; setBackdrop(null);
+  setFull(false); $("#sheetBody")._h=null; mode="settings"; openId=null; setBackdrop(null);
   const th=themeId(); loadFonts(THEMES.flatMap(t=>[t.fh,t.fb]));
   $("#sheetBody").innerHTML=`<h2>Réglages</h2>
   <label class="f">Thème</label>
