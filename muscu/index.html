@@ -504,6 +504,8 @@ function suggestion(wi,s,e){
   var ev=plan(e,ref.x,ref.w.p,normal[1]?normal[1].x:null);
   if(w.p==="D"){var k0=num(ref.x.kg);res.kg=k0==null?e.kg:k0;res.cls="same";res.short="= "+fmtKg(res.kg)+" kg";res.why="Semaine allégée : même charge, moitié des séries.";return res;}
   res.kg=ev.kg;
+  var pj=wi>0?getLog(WEEKS[wi-1].key,s):null;
+  if(pj&&pj.sub==="cardio"&&ev.cls==="up"){var k1=num(ref.x.kg);ev={kg:k1==null?e.kg:k1,cls:"same",verdict:"Au maximum la dernière fois, mais tes jambes n'ont pas fait de travail lourd depuis 2 semaines.",why:"On reprend à la même charge et on monte à la séance suivante."};res.kg=ev.kg;}
   if(ev.cls==="up"){res.cls=w.base==="S"?"keep":"up";res.short="↑ "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+(e.t==="db"?" Haltère suivant.":" +2,5 kg.")+(w.base==="S"?" En sèche, c'est un bonus.":"");}
   else if(ev.cls==="down"){res.cls="down";res.short="↓ "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" On allège pour rester dans la fourchette.";}
   else{res.cls=w.base==="S"?"keep":"same";res.short="= "+fmtKg(ev.kg)+" kg";res.why=ev.verdict+" "+(ev.why||("Vise "+e.hi+" reps sur chaque série."));}
@@ -735,7 +737,7 @@ function vSeance(){
     h+='</div></div>';
   });
   var done=log&&log.done, skipped=log&&log.skipped;
-  if(skipped)h+='<div class="skipped">Séance passée cette semaine.<button class="btn" data-act="unskip">Annuler : je la fais finalement</button></div>';
+  if(skipped)h+='<div class="skipped">'+(log.sub==="cardio"?'Remplacée cette semaine par une sortie exigeante : tes jambes ont travaillé, mais en endurance. La prochaine séance Jambes reprend aux mêmes charges.':'Séance passée cette semaine.')+'<button class="btn" data-act="unskip">Annuler : je la fais finalement</button></div>';
   else{
     h+='<button class="donebtn'+(done?' is':'')+'" data-act="done">'+(done?'✓ Séance faite':'Terminer la séance')+'</button>';
     if(!done)h+='<button class="skipbtn" data-act="skip">Passer cette séance</button>';
@@ -861,7 +863,8 @@ function openSkip(){
   var jFree=others.indexOf("J")>=0;
   var prevJ=state.wi>0?getLog(WEEKS[state.wi-1].key,"J"):null, jSkippedLast=state.wi>0&&!(prevJ&&prevJ.done);
   var html='<div style="font-family:var(--display);font-weight:700;font-size:21px">Passer '+S.name+' ?</div>';
-  if(state.s==="J"){
+  if(state.s==="J"&&jSkippedLast&&prevJ&&prevJ.sub==="cardio")html+='<div class="skipwarn"><b>La semaine dernière, ta sortie a déjà remplacé Jambes.</b> Elle a fatigué tes jambes, mais n\'a pas entretenu ta force au squat et au RDL. Cette semaine, fais la vraie séance, quitte à sauter plutôt <b>Haut C</b>.</div>';
+  else if(state.s==="J"){
     if(jSkippedLast)html+='<div class="skipwarn"><b>2e semaine sans Jambes.</b> Le vélo entretient l\'endurance, pas la force : sans séance jambes pendant 2 semaines, tu perds du terrain. Si tu dois sauter une séance cette semaine, saute plutôt <b>Haut C</b>.</div>';
     else html+='<div class="muted" style="margin-top:6px">C\'est la bonne séance à sauter : ta priorité est le haut du corps, et le vélo fait travailler tes jambes. Fais-la bien la semaine prochaine.</div>';
   } else if(P.lvl==="imp")html+='<div class="muted" style="margin-top:6px">'+(jFree&&!jSkippedLast?'Si tu ne peux faire que 3 séances cette semaine, saute plutôt <b>Jambes</b> et garde '+S.name+' : c\'est ta priorité (épaules, bras, abdos).':'Tu peux la passer. Mais c\'est ta priorité : si tu peux la décaler à un autre jour, c\'est mieux.')+'</div>';
@@ -869,6 +872,7 @@ function openSkip(){
   var strong=(P.lvl==="ess")||(state.s==="J"&&jSkippedLast);
   if(strong)html+='<button class="btn primary" data-act="closeModal" style="margin-top:14px">Je la garde</button><button class="btn" data-act="doSkip">Passer quand même</button>';
   else html+='<button class="btn primary" data-act="doSkip" style="margin-top:14px">Oui, passer cette séance</button><button class="btn" data-act="closeModal">Annuler</button>';
+  if(state.s==="J")html+='<button class="btn" data-act="doSkip" data-sub="cardio">Remplacée par une sortie exigeante (côtes, long vélo)</button>';
   openModal(html);
 }
 var INFO={
@@ -984,16 +988,18 @@ function analyse(k){
   var base=wk[0].p==="D"?wk[1].base:wk[0].base; if(base==="R")base="C";
   var R={k:k,good:[],bad:[],change:[],odd:[],next:[],stats:{}};
   // assiduité
-  var done=0,planned=0,legsMissed=0,emptyDone=0,skippedN=0,skippedEss=[];
-  wk.forEach(function(w){SESS_ORDER.forEach(function(s){planned++;var l=getLog(w.key,s);if(l&&l.skipped){skippedN++;if(PRIO[s].lvl!=="opt")skippedEss.push(SESS[s].name);}
+  var done=0,planned=0,legsMissed=0,emptyDone=0,skippedN=0,skippedEss=[],cardioSub=0;
+  wk.forEach(function(w){SESS_ORDER.forEach(function(s){planned++;var l=getLog(w.key,s);if(l&&l.skipped&&l.sub==="cardio")cardioSub++;if(l&&l.skipped){skippedN++;if(PRIO[s].lvl!=="opt")skippedEss.push(SESS[s].name);}
     if(l&&l.done){done++;var any=SESS[s].ex.some(function(e){return filled(exData(l,e));});if(!any)emptyDone++;}else if(s==="J")legsMissed++;});});
-  if(skippedN&&!skippedEss.length&&legsMissed<2)R.good.push("Séance passée : Jambes, c'était le bon choix vu ta priorité au haut du corps.");
+  if(cardioSub&&legsMissed<2)R.good.push("Jambes remplacée par une sortie exigeante en côtes : bonne décision, tes jambes avaient déjà beaucoup travaillé. Les charges de la séance Jambes restent les mêmes, on monte la fois suivante.");
+  else if(skippedN&&!skippedEss.length&&legsMissed<2)R.good.push("Séance passée : Jambes, c'était le bon choix vu ta priorité au haut du corps.");
   if(skippedEss.length)R.bad.push("Séance"+(skippedEss.length>1?"s":"")+" du haut du corps passée"+(skippedEss.length>1?"s":"")+" : "+skippedEss.join(", ")+". C'est ta priorité : la prochaine fois, saute plutôt Jambes.");
   R.stats.done=done;R.stats.planned=planned;
   if(done>=7)R.good.push("Assiduité au top : "+done+"/"+planned+" séances.");
   else if(done>=6)R.good.push("Bonne assiduité : "+done+"/"+planned+" séances (le minimum visé est 6).");
   else R.bad.push("Seulement "+done+"/"+planned+" séances. En dessous de 6 sur 15 jours, la progression ralentit nettement.");
-  if(legsMissed>=2&&done>0)R.bad.push("Pas de séance Jambes sur ces 2 semaines. Le vélo entretient l'endurance, pas la force ni la forme des cuisses : fais-la la semaine prochaine, quitte à sauter Haut C.");
+  if(legsMissed>=2&&done>0&&cardioSub)R.odd.push("Pas de vraie séance Jambes sur ces 2 semaines (dont "+cardioSub+" remplacée"+(cardioSub>1?"s":"")+" par une sortie exigeante) : l'endurance est là, mais la force au squat et au RDL se perd. Priorité à Jambes la semaine prochaine.");
+  else if(legsMissed>=2&&done>0)R.bad.push("Pas de séance Jambes sur ces 2 semaines. Le vélo entretient l'endurance, pas la force ni la forme des cuisses : fais-la la semaine prochaine, quitte à sauter Haut C.");
   if(emptyDone>0)R.odd.push(emptyDone+" séance"+(emptyDone>1?"s":"")+" marquée"+(emptyDone>1?"s":"")+" faite"+(emptyDone>1?"s":"")+" sans aucune charge notée : l'appli ne peut pas te proposer les bonnes charges.");
   // poids
   var wa=[wAvgWeek(a),wAvgWeek(b)].filter(function(v){return v!=null;});
@@ -1155,8 +1161,8 @@ document.addEventListener("click",function(ev){
   else if(a==="hard"){var hw=+b.getAttribute("data-w"),hs=b.getAttribute("data-s"),he=b.getAttribute("data-e");var hl=ensureLog(WEEKS[hw].key,hs);var hx=hl.ex[he];if(hx){hx.hard=!hx.hard;touchLog(logKey(WEEKS[hw].key,hs));}sessionRecap(hw,hs);render();}
   else if(a==="info"){openInfo(b.getAttribute("data-s"),b.getAttribute("data-e"));}
   else if(a==="skip"){openSkip();}
-  else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">'+esc(SESS[was].name)+' passée</div><div class="quote" style="margin-top:10px"><p>'+esc(Q_SKIP[Math.floor(Math.random()*Q_SKIP.length)])+'</p><span>— Le coach</span></div><button class="btn primary" data-act="closeModal">OK</button>');}
-  else if(a==="unskip"){var w2=WEEKS[state.wi];var l2=ensureLog(w2.key,state.s);l2.skipped=false;touchLog(logKey(w2.key,state.s));render();}
+  else if(a==="doSkip"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.skipped=true;l.done=false;l.sub=b.getAttribute("data-sub")||null;touchLog(logKey(w.key,state.s));closeModal();var nx=firstUndone(state.wi);var was=state.s;state.s=nx;render();window.scrollTo(0,0);openModal('<div style="font-family:var(--display);font-weight:700;font-size:21px">'+esc(SESS[was].name)+' passée</div><div class="quote" style="margin-top:10px"><p>'+esc(Q_SKIP[Math.floor(Math.random()*Q_SKIP.length)])+'</p><span>— Le coach</span></div><button class="btn primary" data-act="closeModal">OK</button>');}
+  else if(a==="unskip"){var w2=WEEKS[state.wi];var l2=ensureLog(w2.key,state.s);l2.skipped=false;l2.sub=null;touchLog(logKey(w2.key,state.s));render();}
   else if(a==="done"){var w=WEEKS[state.wi];var l=ensureLog(w.key,state.s);l.done=!l.done;touchLog(logKey(w.key,state.s));var ws=state.wi,ss=state.s;if(l.done){state.s=firstUndone(state.wi);}render();if(l.done)sessionRecap(ws,ss);}
   else if(a==="timer")startTimer(+b.getAttribute("data-sec"),b.getAttribute("data-n"));
   else if(a==="bprev"){bilanK=Math.max(0,(bilanK||0)-1);render();}
